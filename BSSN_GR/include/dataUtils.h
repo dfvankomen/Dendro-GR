@@ -99,12 +99,14 @@ bool isRemeshEH(ot::Mesh* pMesh, const double** unzipVec, unsigned int vIndex,
  * @param wavelet_tol: wavelet tolerance function
  * @param amr_coarsen_fac: AMR coarsening safety factor , coarsen iff w_c <
  * amr_coarsen_fac * wavelet_tol(x,y,z)
+ * @param rawFlags: set the flags verbatim (no sibling rule), for a labelled
+ * mesh whose flags are filtered on its SFC twin (filterRefineFlagsOnSFC)
  */
 bool isReMeshWAMR(
     ot::Mesh* pMesh, const double** unzippedVec, const unsigned int* varIds,
     const unsigned int numVars,
     std::function<double(double, double, double, double*)> wavelet_tol,
-    double amr_coarse_fac);
+    double amr_coarse_fac, bool rawFlags = false);
 
 /**
  * @brief add refinement based on wavelets

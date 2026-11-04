@@ -312,8 +312,9 @@ static void refineFlagsPass(ot::Mesh* pMesh,
 
     auto run_block = [&](size_t b, wavelet::WaveletEl& wrefEl, double* eVecTmp,
                          std::vector<double>& wCout, double* im1, double* im2) {
-        for (unsigned int ele = blkList[b].getLocalElementBegin();
-             ele < blkList[b].getLocalElementEnd(); ele++) {
+        // labelled blocks are index lists with an empty begin/end range
+        for (DendroIntL e : blkList[b]) {
+            const unsigned int ele = (unsigned int)e;
             const double oct_dx =
                 (1u << (m_uiMaxDepth - pNodes[ele].getLevel())) /
                 (double(eOrder));
@@ -903,7 +904,7 @@ bool isReMeshWAMR(
     ot::Mesh* pMesh, const double** unzippedVec, const unsigned int* varIds,
     const unsigned int numVars,
     std::function<double(double, double, double, double*)> wavelet_tol,
-    double amr_coarse_fac) {
+    double amr_coarse_fac, bool rawFlags) {
     // if(!(pMesh->isReMeshUnzip((const double
     // **)unzippedVec,varIds,numVars,wavelet_tol,bssn::BSSN_DENDRO_AMR_FAC)))
     //     return false;
@@ -974,7 +975,14 @@ bool isReMeshWAMR(
         }
 
         applyMeshSizeCeiling(pMesh, refine_flags);
-        isOctChange = pMesh->setMeshRefinementFlags(refine_flags);
+        if (rawFlags) {
+            // labelled mesh: the sibling rule runs on the SFC twin
+            pMesh->setLocalElementFlags(refine_flags);
+            for (unsigned int f : refine_flags)
+                isOctChange |= (f == OCT_SPLIT || f == OCT_COARSE);
+        } else {
+            isOctChange = pMesh->setMeshRefinementFlags(refine_flags);
+        }
     }
 
     // communicate refinement between cores.

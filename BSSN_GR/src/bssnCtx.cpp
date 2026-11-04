@@ -20,6 +20,7 @@
 
 #include <array>
 #include <cstdint>
+#include <cstring>
 #include <set>
 
 #include "bssnChkptSchema.h"
@@ -1813,6 +1814,23 @@ int BSSNCtx::rk_combine(unsigned int n, const DendroScalar* cf,
 }
 #endif
 
+#ifdef BSSN_WITH_GRAPH_PARTITIONING
+static bool env_on(const char* name) {
+    const char* v = std::getenv(name);
+    return v && v[0] == '1';
+}
+// DENDRO_REMESH_ONEHOP=1 (K7): remesh test on the labelled mesh, only flags
+// and topology visit the SFC twin, field values move once labelled to
+// labelled. _CHECK=1 also runs the two-hop transfer and aborts (76) on any
+// local value that differs bitwise.
+static bool onehop_enabled() {
+    static const bool on = env_on("DENDRO_REMESH_ONEHOP");
+    return on;
+}
+
+
+#endif
+
 int BSSNCtx::swap_to_graph_partition(ot::Mesh* graphMesh, bool labelled) {
 #ifdef BSSN_WITH_GRAPH_PARTITIONING
     if (graphMesh == nullptr || graphMesh == m_uiMesh) return 0;
@@ -1857,10 +1875,6 @@ bool BSSNCtx::to_sfc_partition() {
 #ifdef BSSN_WITH_GRAPH_PARTITIONING
     if (!m_uiIsLabelled || m_uiMesh == nullptr) return false;
 
-    Point pt_min(bssn::BSSN_GRID_MIN_X, bssn::BSSN_GRID_MIN_Y,
-                 bssn::BSSN_GRID_MIN_Z);
-    Point pt_max(bssn::BSSN_GRID_MAX_X, bssn::BSSN_GRID_MAX_Y,
-                 bssn::BSSN_GRID_MAX_Z);
     // re-canonicalize ghost-shared values before the move (no-op unless
     // DENDRO_FORCE_POS_BCAST), as the remesh sandwich of the first port did
     if (m_uiMesh->isActive() && m_var[VL::CPU_EV].get_vec_ptr())
@@ -1868,9 +1882,7 @@ bool BSSNCtx::to_sfc_partition() {
             m_var[VL::CPU_EV].get_vec_ptr(), m_var[VL::CPU_EV].get_dof());
     // a full SFC mesh (with blocks): the refinement test and the remesh run on
     // it unchanged, then maybe_apply_partitioning() labels the result
-    ot::Mesh* sfcMesh = bssn::buildSFCTwin(
-        m_uiMesh, bssn::BSSN_ELE_ORDER, bssn::BSSN_DENDRO_GRAIN_SZ,
-        bssn::BSSN_LOAD_IMB_TOL, bssn::BSSN_SPLIT_FIX, pt_min, pt_max, true);
+    ot::Mesh* sfcMesh = take_sfc_twin(true);
     swap_to_graph_partition(sfcMesh, false);
     return true;
 #else
@@ -1912,6 +1924,182 @@ bool BSSNCtx::maybe_apply_partitioning() {
 #endif
 }
 
+bool BSSNCtx::onehop_ready() const {
+#ifdef BSSN_WITH_GRAPH_PARTITIONING
+    return onehop_enabled() && m_uiIsLabelled && m_uiMesh != nullptr &&
+           bssn::BSSN_REFINEMENT_MODE == bssn::RefinementMode::WAMR &&
+           !bssn::BSSN_ENABLE_BLOCK_ADAPTIVITY;
+#else
+    return false;
+#endif
+}
+
+ot::Mesh* BSSNCtx::take_sfc_twin(bool withBlocks) {
+#ifdef BSSN_WITH_GRAPH_PARTITIONING
+    Point pt_min(bssn::BSSN_GRID_MIN_X, bssn::BSSN_GRID_MIN_Y,
+                 bssn::BSSN_GRID_MIN_Z);
+    Point pt_max(bssn::BSSN_GRID_MAX_X, bssn::BSSN_GRID_MAX_Y,
+                 bssn::BSSN_GRID_MAX_Z);
+    return bssn::buildSFCTwin(m_uiMesh, bssn::BSSN_ELE_ORDER,
+                              bssn::BSSN_DENDRO_GRAIN_SZ, bssn::BSSN_LOAD_IMB_TOL,
+                              bssn::BSSN_SPLIT_FIX, pt_min, pt_max, withBlocks);
+#else
+    return nullptr;
+#endif
+}
+
+void BSSNCtx::return_sfc_twin(ot::Mesh* twin) {
+#ifdef BSSN_WITH_GRAPH_PARTITIONING
+    delete twin;
+#endif
+}
+
+bool BSSNCtx::is_remesh_labelled(ot::Mesh* twin) {
+#ifdef BSSN_WITH_GRAPH_PARTITIONING
+    m_bRemeshRawFlags = true;
+    const bool raw    = is_remesh();
+    m_bRemeshRawFlags = false;
+    // raw is global: every rank skips or joins the filter
+    return raw && m_uiMesh->filterRefineFlagsOnSFC(twin);
+#else
+    return is_remesh();
+#endif
+}
+
+bool BSSNCtx::remesh_if_needed_onehop(unsigned int grain_sz, double ld_tol,
+                                      unsigned int sf_k) {
+#ifdef BSSN_WITH_GRAPH_PARTITIONING
+    ot::Mesh* twin    = take_sfc_twin(false);
+    const bool remesh = is_remesh_labelled(twin);
+    if (remesh) {
+        if (!m_uiMesh->getMPIRankGlobal())
+            std::cout << "[ETS] : Remesh is triggered." << std::endl;
+        remesh_onehop(twin, grain_sz, ld_tol, sf_k);
+    } else {
+        // no remesh: relabel as the SFC round trip does
+        return_sfc_twin(twin);
+        to_sfc_partition();
+        maybe_apply_partitioning();
+    }
+    on_mesh_changed(remesh);
+    return remesh;
+#else
+    return false;
+#endif
+}
+
+void BSSNCtx::remesh_onehop(ot::Mesh* twin, unsigned int grain_sz,
+                            double ld_tol, unsigned int sf_k) {
+#ifdef BSSN_WITH_GRAPH_PARTITIONING
+    const double t0 = MPI_Wtime();
+    Point pt_min(bssn::BSSN_GRID_MIN_X, bssn::BSSN_GRID_MIN_Y,
+                 bssn::BSSN_GRID_MIN_Z);
+    Point pt_max(bssn::BSSN_GRID_MAX_X, bssn::BSSN_GRID_MAX_Y,
+                 bssn::BSSN_GRID_MAX_Z);
+    DVec& ev = m_var[VL::CPU_EV];
+    // as to_sfc_partition did (no-op unless DENDRO_FORCE_POS_BCAST)
+    if (m_uiMesh->isActive() && ev.get_vec_ptr())
+        m_uiMesh->broadcastCgValuesByPhysPosPublic(ev.get_vec_ptr(),
+                                                   ev.get_dof());
+    for (auto v : {VL::CPU_CV, VL::CPU_CV_UZ_IN, VL::CPU_EV_UZ_IN,
+                   VL::CPU_EV_UZ_OUT})
+        m_var[v].destroy_vector();
+    ot::dealloc_mpi_ctx<DendroScalar>(m_uiMesh, m_mpi_ctx, BSSN_NUM_VARS,
+                                      BSSN_ASYNC_COMM_K);
+
+    // the twin carries the filtered flags (is_remesh_labelled)
+    ot::Mesh* oldLab  = m_uiMesh;
+    m_uiMesh          = twin;
+    ot::Mesh* newMesh = this->remesh(grain_sz, ld_tol, sf_k);
+    m_uiMesh          = oldLab;
+    // final (post-balance) flags back to the labelled source
+    std::vector<unsigned int> fl;
+    twin->redistributeVec<DendroScalar>(oldLab, nullptr, nullptr, 0, nullptr,
+                                        &fl);
+    if (oldLab->isActive()) oldLab->setLocalElementFlags(fl);
+    const double tRM = MPI_Wtime();
+
+    ot::Mesh* labMesh = bssn::buildGraphTwin(newMesh, bssn::BSSN_ELE_ORDER,
+                                             grain_sz, ld_tol, sf_k, pt_min,
+                                             pt_max);
+    const double tRB = MPI_Wtime();
+
+    DVec evNew;
+    evNew.create_vector(labMesh, ev.get_type(), ev.get_loc(), ev.get_dof(),
+                        ev.is_ghost_allocated());
+    const bool ok = labMesh != newMesh &&
+                    oldLab->oneHopTransfer(newMesh, labMesh, ev.get_vec_ptr(),
+                                           evNew.get_vec_ptr(), ev.get_dof(),
+                                           ot::INTERGRID_TRANSFER_MODE::INJECTION);
+    const double tX = MPI_Wtime();
+    if (!ok || env_on("DENDRO_REMESH_ONEHOP_CHECK")) {
+        // the two-hop transfer: labelled -> twin, IGT, -> labelled successor
+        DVec ref;
+        ref.create_vector(oldLab, ev.get_type(), ev.get_loc(), ev.get_dof(),
+                          ev.is_ghost_allocated());
+        std::memcpy(ref.get_vec_ptr(), ev.get_vec_ptr(),
+                    sizeof(DendroScalar) * ev.get_size());
+        bssn::redistributeDVec(oldLab, twin, ref);
+        DVec::grid_transfer(twin, newMesh, ref);
+        if (labMesh != newMesh) bssn::redistributeDVec(newMesh, labMesh, ref);
+        if (!ok) {
+            std::swap(evNew, ref);
+        } else if (labMesh->isActive()) {
+            const unsigned int dof = ev.get_dof();
+            const size_t sz        = labMesh->getDegOfFreedom();
+            const unsigned int nB  = labMesh->getNodeLocalBegin();
+            const unsigned int nE  = labMesh->getNodeLocalEnd();
+            const DendroScalar* a  = evNew.get_vec_ptr();
+            const DendroScalar* b  = ref.get_vec_ptr();
+            unsigned long long c[2] = {0, 0};
+            for (unsigned int v = 0; v < dof; v++)
+                for (size_t cg = nB; cg < nE; cg++) {
+                    c[0]++;
+                    c[1] += std::memcmp(&a[v * sz + cg], &b[v * sz + cg],
+                                        sizeof(DendroScalar)) != 0;
+                }
+            MPI_Allreduce(MPI_IN_PLACE, c, 2, MPI_UNSIGNED_LONG_LONG, MPI_SUM,
+                          labMesh->getMPICommunicator());
+            if (!labMesh->getMPIRank())
+                std::cout << "[onehop-check] local=" << c[0]
+                          << " mismatches=" << c[1] << std::endl;
+            if (c[1]) MPI_Abort(MPI_COMM_WORLD, 76);
+        }
+        ref.destroy_vector();
+    }
+    std::swap(ev, evNew);
+    evNew.destroy_vector();
+
+    m_var[VL::CPU_CV].create_vector(labMesh, ot::DVEC_TYPE::OCT_SHARED_NODES,
+                                    ot::DVEC_LOC::HOST,
+                                    BSSN_CONSTRAINT_NUM_VARS, true);
+    m_var[VL::CPU_CV_UZ_IN].create_vector(
+        labMesh, ot::DVEC_TYPE::OCT_LOCAL_WITH_PADDING, ot::DVEC_LOC::HOST,
+        BSSN_CONSTRAINT_NUM_VARS, true);
+    m_var[VL::CPU_EV_UZ_IN].create_vector(
+        labMesh, ot::DVEC_TYPE::OCT_LOCAL_WITH_PADDING, ot::DVEC_LOC::HOST,
+        BSSN_NUM_VARS, true);
+    m_var[VL::CPU_EV_UZ_OUT].create_vector(
+        labMesh, ot::DVEC_TYPE::OCT_LOCAL_WITH_PADDING, ot::DVEC_LOC::HOST,
+        BSSN_NUM_VARS, true);
+    ot::alloc_mpi_ctx<DendroScalar>(labMesh, m_mpi_ctx, BSSN_NUM_VARS,
+                                    BSSN_ASYNC_COMM_K);
+
+    // inactive ranks: the successor stays SFC (buildGraphTwin returned it)
+    if (labMesh != newMesh) delete newMesh;
+    delete oldLab;
+    delete twin;
+    m_uiMesh               = labMesh;
+    m_uiIsLabelled         = labMesh != newMesh;
+    m_uiIsETSSynced        = false;
+    m_bConstraintsComputed = false;
+    if (!m_uiMesh->getMPIRankGlobal())
+        std::cout << "[onehop] ok=" << ok << " remesh=" << (tRM - t0)
+                  << " rebuild=" << (tRB - tRM) << " xfer=" << (tX - tRB)
+                  << " total=" << (MPI_Wtime() - t0) << " s" << std::endl;
+#endif
+}
+
 bool BSSNCtx::is_remesh() {
     bool isRefine         = false;
     // wkb 27 March 2025
@@ -1949,7 +2137,8 @@ bool BSSNCtx::is_remesh() {
     if (bssn::BSSN_REFINEMENT_MODE == bssn::RefinementMode::WAMR) {
         isRefine = bssn::isReMeshWAMR(m_uiMesh, (const double**)unzipVar,
                                       refineVarIds, bssn::BSSN_NUM_REFINE_VARS,
-                                      waveletTolFunc, amr_coarse_fac);
+                                      waveletTolFunc, amr_coarse_fac,
+                                      m_bRemeshRawFlags);
 
     } else if (bssn::BSSN_REFINEMENT_MODE == bssn::RefinementMode::EH) {
         isRefine = bssn::isRemeshEH(

@@ -67,6 +67,8 @@ class BSSNCtx : public ts::Ctx<BSSNCtx, DendroScalar, unsigned int> {
     Point m_uiBHVel[2];
     bool m_bBHVelValid = false;
     bool m_uiIsLabelled = false;
+    // WAMR flags go onto the labelled mesh verbatim (one-hop remesh test)
+    bool m_bRemeshRawFlags       = false;
 
     /**@brief LTS: puncture motion integrated at the block cadence from
      * pre_timestep_blk, since one evolve() is a whole coarse step. each rank
@@ -420,6 +422,30 @@ class BSSNCtx : public ts::Ctx<BSSNCtx, DendroScalar, unsigned int> {
     bool maybe_apply_partitioning();
     /**@brief true once the evolution mesh carries a non-SFC labelling.*/
     bool is_labelled() const { return m_uiIsLabelled; }
+
+    /**@brief DENDRO_REMESH_ONEHOP=1 and the remesh test can run on the
+     * labelled mesh (WAMR refinement mode)*/
+    bool onehop_ready() const;
+    /**@brief SFC twin of the labelled mesh, built fresh. collective; the
+     * caller owns the result*/
+    ot::Mesh* take_sfc_twin(bool withBlocks);
+    /**@brief hand back a twin that take_sfc_twin returned, unused*/
+    void return_sfc_twin(ot::Mesh* twin);
+    /**@brief remesh test on the labelled mesh: raw WAMR flags, sibling rule
+     * on the twin (filterRefineFlagsOnSFC). true if the mesh changes*/
+    bool is_remesh_labelled(ot::Mesh* twin);
+    /**@brief remesh test and remesh with the test on the labelled mesh
+     * (DENDRO_REMESH_ONEHOP, call only when onehop_ready()): remeshed, the
+     * values move once (remesh_onehop); not remeshed, the mesh is relabelled
+     * as the SFC round trip does. ends with on_mesh_changed; the caller
+     * re-syncs the stepper. collective. true if the octree changed*/
+    bool remesh_if_needed_onehop(unsigned int grain_sz, double ld_tol,
+                                 unsigned int sf_k);
+    /**@brief one-hop remesh: flags and ReMesh on the twin (consumed), the
+     * labelled successor from its result, field values moved once
+     * (Mesh::oneHopTransfer). collective*/
+    void remesh_onehop(ot::Mesh* twin, unsigned int grain_sz, double ld_tol,
+                       unsigned int sf_k);
 
     /**@brief DENDRO_LTS_RANK_WORK=1: print per-rank block right-hand-side totals*/
     void lts_rank_work_report();
