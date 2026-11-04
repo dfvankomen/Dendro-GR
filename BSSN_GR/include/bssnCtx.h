@@ -67,8 +67,13 @@ class BSSNCtx : public ts::Ctx<BSSNCtx, DendroScalar, unsigned int> {
     Point m_uiBHVel[2];
     bool m_bBHVelValid = false;
     bool m_uiIsLabelled = false;
+    // DENDRO_REMESH_KEEP_SFC=1: the SFC mesh the current labelled mesh was
+    // built from, kept as the next remesh test's twin
+    ot::Mesh* m_keptSFC          = nullptr;
+    const ot::Mesh* m_keptSFCFor = nullptr;
     // WAMR flags go onto the labelled mesh verbatim (one-hop remesh test)
     bool m_bRemeshRawFlags       = false;
+    bool m_bLastTwinKept         = false;
 
     /**@brief LTS: puncture motion integrated at the block cadence from
      * pre_timestep_blk, since one evolve() is a whole coarse step. each rank
@@ -426,8 +431,8 @@ class BSSNCtx : public ts::Ctx<BSSNCtx, DendroScalar, unsigned int> {
     /**@brief DENDRO_REMESH_ONEHOP=1 and the remesh test can run on the
      * labelled mesh (WAMR refinement mode)*/
     bool onehop_ready() const;
-    /**@brief SFC twin of the labelled mesh, built fresh. collective; the
-     * caller owns the result*/
+    /**@brief SFC twin of the labelled mesh: the kept one (K1) if it is this
+     * mesh's, else a fresh one. collective; the caller owns the result*/
     ot::Mesh* take_sfc_twin(bool withBlocks);
     /**@brief hand back a twin that take_sfc_twin returned, unused*/
     void return_sfc_twin(ot::Mesh* twin);

@@ -189,6 +189,7 @@ BSSNCtx::~BSSNCtx() {
     deallocate_bssn_deriv_workspace();
     ot::dealloc_mpi_ctx<DendroScalar>(m_uiMesh, m_mpi_ctx, BSSN_NUM_VARS,
                                       BSSN_ASYNC_COMM_K);
+    delete m_keptSFC;
 }
 
 int BSSNCtx::rhs(DVec* in, DVec* out, unsigned int sz, DendroScalar time) {
@@ -1819,6 +1820,13 @@ static bool env_on(const char* name) {
     const char* v = std::getenv(name);
     return v && v[0] == '1';
 }
+// DENDRO_REMESH_KEEP_SFC=1 (K1): keep the SFC mesh a labelled mesh was built
+// from and reuse it as the next remesh test's twin. _CHECK=1 also builds the
+// twin and aborts (77) on any difference.
+static bool keep_sfc_enabled() {
+    static const bool on = env_on("DENDRO_REMESH_KEEP_SFC");
+    return on;
+}
 // DENDRO_REMESH_ONEHOP=1 (K7): remesh test on the labelled mesh, only flags
 // and topology visit the SFC twin, field values move once labelled to
 // labelled. _CHECK=1 also runs the two-hop transfer and aborts (76) on any
@@ -1828,6 +1836,29 @@ static bool onehop_enabled() {
     return on;
 }
 
+static void keep_sfc_compare(const ot::Mesh* kept, const ot::Mesh* twin) {
+    const int rk = kept->getMPIRankGlobal();
+    auto fail    = [&](const char* what) {
+        std::cerr << "[keep-sfc] MISMATCH rank " << rk << ": " << what
+                  << std::endl;
+        MPI_Abort(MPI_COMM_WORLD, 77);
+    };
+    if (kept->isActive() != twin->isActive()) fail("isActive");
+    if (!kept->isActive()) return;
+    if (kept->getNumLocalMeshElements() != twin->getNumLocalMeshElements())
+        fail("local element count");
+    if (kept->getNumLocalMeshNodes() != twin->getNumLocalMeshNodes())
+        fail("local node count");
+    if (kept->getNumPreGhostElements() != twin->getNumPreGhostElements() ||
+        kept->getNumPostGhostElements() != twin->getNumPostGhostElements())
+        fail("ghost element counts");
+    const auto& ka = kept->getAllElements();
+    const auto& ta = twin->getAllElements();
+    if (ka.size() != ta.size()) fail("all-elements size");
+    for (size_t i = 0; i < ka.size(); i++)
+        if (!(ka[i] == ta[i]) || ka[i].getLevel() != ta[i].getLevel())
+            fail("element list");
+}
 
 #endif
 
@@ -1862,7 +1893,13 @@ int BSSNCtx::swap_to_graph_partition(ot::Mesh* graphMesh, bool labelled) {
 
     ot::Mesh* oldMesh = m_uiMesh;
     m_uiMesh          = graphMesh;
-    delete oldMesh;
+    if (labelled && !m_uiIsLabelled && keep_sfc_enabled()) {
+        delete m_keptSFC;
+        m_keptSFC    = oldMesh;
+        m_keptSFCFor = graphMesh;
+    } else {
+        delete oldMesh;
+    }
 
     m_uiIsLabelled         = labelled;
     m_uiIsETSSynced        = false;
@@ -1940,9 +1977,33 @@ ot::Mesh* BSSNCtx::take_sfc_twin(bool withBlocks) {
                  bssn::BSSN_GRID_MIN_Z);
     Point pt_max(bssn::BSSN_GRID_MAX_X, bssn::BSSN_GRID_MAX_Y,
                  bssn::BSSN_GRID_MAX_Z);
-    return bssn::buildSFCTwin(m_uiMesh, bssn::BSSN_ELE_ORDER,
-                              bssn::BSSN_DENDRO_GRAIN_SZ, bssn::BSSN_LOAD_IMB_TOL,
-                              bssn::BSSN_SPLIT_FIX, pt_min, pt_max, withBlocks);
+    auto build = [&] {
+        return bssn::buildSFCTwin(m_uiMesh, bssn::BSSN_ELE_ORDER,
+                                  bssn::BSSN_DENDRO_GRAIN_SZ,
+                                  bssn::BSSN_LOAD_IMB_TOL, bssn::BSSN_SPLIT_FIX,
+                                  pt_min, pt_max, withBlocks);
+    };
+    m_bLastTwinKept = false;
+    if (!keep_sfc_enabled()) return build();
+    // collective: kept-ness can only differ across ranks on a bug
+    int ok = (m_keptSFC != nullptr && m_keptSFCFor == m_uiMesh) ? 1 : 0, okMin = 0;
+    MPI_Allreduce(&ok, &okMin, 1, MPI_INT, MPI_MIN,
+                  m_uiMesh->getMPIGlobalCommunicator());
+    ot::Mesh* twin = okMin ? m_keptSFC : nullptr;
+    if (!okMin) delete m_keptSFC;
+    m_keptSFC    = nullptr;
+    m_keptSFCFor = nullptr;
+    if (twin && env_on("DENDRO_REMESH_KEEP_SFC_CHECK")) {
+        ot::Mesh* chk = build();
+        keep_sfc_compare(twin, chk);
+        delete chk;
+        if (!m_uiMesh->getMPIRankGlobal())
+            std::cout << "[keep-sfc] check=ok" << std::endl;
+    }
+    if (!m_uiMesh->getMPIRankGlobal())
+        std::cout << "[keep-sfc] reused=" << (twin ? 1 : 0) << std::endl;
+    m_bLastTwinKept = twin != nullptr;
+    return twin ? twin : build();
 #else
     return nullptr;
 #endif
@@ -1950,7 +2011,13 @@ ot::Mesh* BSSNCtx::take_sfc_twin(bool withBlocks) {
 
 void BSSNCtx::return_sfc_twin(ot::Mesh* twin) {
 #ifdef BSSN_WITH_GRAPH_PARTITIONING
-    delete twin;
+    // only a kept twin has blocks for sure (to_sfc_partition steps on it)
+    if (m_bLastTwinKept && m_keptSFC == nullptr) {
+        m_keptSFC    = twin;
+        m_keptSFCFor = m_uiMesh;
+    } else {
+        delete twin;
+    }
 #endif
 }
 
@@ -1976,7 +2043,8 @@ bool BSSNCtx::remesh_if_needed_onehop(unsigned int grain_sz, double ld_tol,
             std::cout << "[ETS] : Remesh is triggered." << std::endl;
         remesh_onehop(twin, grain_sz, ld_tol, sf_k);
     } else {
-        // no remesh: relabel as the SFC round trip does
+        // no remesh: relabel as the SFC round trip does; to_sfc adopts the
+        // twin if it was the kept one
         return_sfc_twin(twin);
         to_sfc_partition();
         maybe_apply_partitioning();
@@ -2086,7 +2154,13 @@ void BSSNCtx::remesh_onehop(ot::Mesh* twin, unsigned int grain_sz,
                                     BSSN_ASYNC_COMM_K);
 
     // inactive ranks: the successor stays SFC (buildGraphTwin returned it)
-    if (labMesh != newMesh) delete newMesh;
+    if (labMesh != newMesh && keep_sfc_enabled()) {
+        delete m_keptSFC;
+        m_keptSFC    = newMesh;
+        m_keptSFCFor = labMesh;
+    } else if (labMesh != newMesh) {
+        delete newMesh;
+    }
     delete oldLab;
     delete twin;
     m_uiMesh               = labMesh;
