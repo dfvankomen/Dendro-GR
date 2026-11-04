@@ -403,8 +403,29 @@ void BSSNCtx::on_mesh_changed(bool remeshed) {
         std::cout << GRN << "[ETS] : Remesh sequence finished" << NRM
                   << std::endl;
 
-    // the RHS reads the constraints (CAHD): refresh them on the new mesh
-    compute_constraint_variables();
+    // no RHS kernel reads the stored constraints (the CAHD forms compute the
+    // Hamiltonian inline); every output computes them on demand, and the new
+    // mesh starts with m_bConstraintsComputed false. DENDRO_REMESH_LAZY_CONS=1
+    // skips this eager pass; _CHECK=1 also fills the constraint unzip the RHS
+    // is handed with NaN, so a reader shows up as a non-finite solution
+    static const bool lazyCons = [] {
+        const char* e = std::getenv("DENDRO_REMESH_LAZY_CONS");
+        return e && e[0] == '1';
+    }();
+    static const bool lazyConsChk = [] {
+        const char* e = std::getenv("DENDRO_REMESH_LAZY_CONS_CHECK");
+        return e && e[0] == '1';
+    }();
+    if (!lazyCons) {
+        compute_constraint_variables();
+        return;
+    }
+    if (lazyConsChk && m_var[VL::CPU_CV_UZ_IN].get_vec_ptr()) {
+        DVec& cu = m_var[VL::CPU_CV_UZ_IN];
+        std::fill(cu.get_vec_ptr(), cu.get_vec_ptr() + cu.get_size(),
+                  std::numeric_limits<DendroScalar>::quiet_NaN());
+        if (root) std::cout << "[lazy-cons] check: constraint unzip = NaN" << std::endl;
+    }
 }
 
 ts::BlockView BSSNCtx::block_view(unsigned int blk) const {
