@@ -2106,6 +2106,15 @@ void BSSNCtx::remesh_onehop(ot::Mesh* twin, unsigned int grain_sz,
     twin->redistributeVec<DendroScalar>(oldLab, nullptr, nullptr, 0, nullptr,
                                         &fl);
     if (oldLab->isActive()) oldLab->setLocalElementFlags(fl);
+    // DENDRO_ONEHOP_EARLY_FREE=1: free the old meshes as soon as they are
+    // done (layout probe), not after the successor's vectors are allocated
+    static const bool earlyFree =
+        env_on("DENDRO_ONEHOP_EARLY_FREE") &&
+        !env_on("DENDRO_REMESH_ONEHOP_CHECK");
+    if (earlyFree) {
+        delete twin;
+        twin = nullptr;
+    }
     const double tRM = MPI_Wtime();
 
     ot::Mesh* labMesh = bssn::buildGraphTwin(newMesh, bssn::BSSN_ELE_ORDER,
@@ -2159,6 +2168,20 @@ void BSSNCtx::remesh_onehop(ot::Mesh* twin, unsigned int grain_sz,
     std::swap(ev, evNew);
     evNew.destroy_vector();
 
+    // inactive ranks: the successor stays SFC (buildGraphTwin returned it)
+    auto release = [&]() {
+        if (labMesh != newMesh && keep_sfc_enabled()) {
+            delete m_keptSFC;
+            m_keptSFC    = newMesh;
+            m_keptSFCFor = labMesh;
+        } else if (labMesh != newMesh) {
+            delete newMesh;
+        }
+        delete oldLab;
+        delete twin;
+    };
+    if (earlyFree) release();
+
     m_var[VL::CPU_CV].create_vector(labMesh, ot::DVEC_TYPE::OCT_SHARED_NODES,
                                     ot::DVEC_LOC::HOST,
                                     BSSN_CONSTRAINT_NUM_VARS, true);
@@ -2174,16 +2197,7 @@ void BSSNCtx::remesh_onehop(ot::Mesh* twin, unsigned int grain_sz,
     ot::alloc_mpi_ctx<DendroScalar>(labMesh, m_mpi_ctx, BSSN_NUM_VARS,
                                     BSSN_ASYNC_COMM_K);
 
-    // inactive ranks: the successor stays SFC (buildGraphTwin returned it)
-    if (labMesh != newMesh && keep_sfc_enabled()) {
-        delete m_keptSFC;
-        m_keptSFC    = newMesh;
-        m_keptSFCFor = labMesh;
-    } else if (labMesh != newMesh) {
-        delete newMesh;
-    }
-    delete oldLab;
-    delete twin;
+    if (!earlyFree) release();
     m_uiMesh               = labMesh;
     m_uiIsLabelled         = labMesh != newMesh;
     m_uiIsETSSynced        = false;
