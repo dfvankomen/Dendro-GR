@@ -1857,6 +1857,17 @@ static bool onehop_enabled() {
     return on;
 }
 
+// under one-hop the remesh test's full unzip runs on the labelled mesh, whose
+// serial path is slower than the SFC twin's planned one, so it is threaded
+// (the library's DENDRO_UNZIP_LABELLED_OMP body and checks); =0 keeps it serial
+static bool onehop_test_omp() {
+    static const bool on = [] {
+        const char* v = std::getenv("DENDRO_ONEHOP_TEST_OMP");
+        return !(v && v[0] == '0');
+    }();
+    return on;
+}
+
 static void keep_sfc_compare(const ot::Mesh* kept, const ot::Mesh* twin) {
     const int rk = kept->getMPIRankGlobal();
     auto fail    = [&](const char* what) {
@@ -2045,7 +2056,9 @@ void BSSNCtx::return_sfc_twin(ot::Mesh* twin) {
 bool BSSNCtx::is_remesh_labelled(ot::Mesh* twin) {
 #ifdef BSSN_WITH_GRAPH_PARTITIONING
     m_bRemeshRawFlags = true;
-    const bool raw    = is_remesh();
+    m_uiMesh->setForceLabelledOmp(onehop_test_omp());
+    const bool raw = is_remesh();
+    m_uiMesh->setForceLabelledOmp(false);
     m_bRemeshRawFlags = false;
     // raw is global: every rank skips or joins the filter
     return raw && m_uiMesh->filterRefineFlagsOnSFC(twin);
