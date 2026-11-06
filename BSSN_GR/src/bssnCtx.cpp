@@ -1841,6 +1841,11 @@ static bool env_on(const char* name) {
     const char* v = std::getenv(name);
     return v && v[0] == '1';
 }
+// default-on knobs: =0 reverts
+static bool env_not_off(const char* name) {
+    const char* v = std::getenv(name);
+    return !(v && v[0] == '0');
+}
 // DENDRO_REMESH_KEEP_SFC=1 (K1): keep the SFC mesh a labelled mesh was built
 // from and reuse it as the next remesh test's twin. _CHECK=1 also builds the
 // twin and aborts (77) on any difference.
@@ -1848,12 +1853,12 @@ static bool keep_sfc_enabled() {
     static const bool on = env_on("DENDRO_REMESH_KEEP_SFC");
     return on;
 }
-// DENDRO_REMESH_ONEHOP=1 (K7): remesh test on the labelled mesh, only flags
-// and topology visit the SFC twin, field values move once labelled to
-// labelled. _CHECK=1 also runs the two-hop transfer and aborts (76) on any
-// local value that differs bitwise.
+// DENDRO_REMESH_ONEHOP (K7, default on, =0 reverts): remesh test on the
+// labelled mesh, only flags and topology visit the SFC twin, field values move
+// once labelled to labelled. _CHECK=1 also runs the two-hop transfer and
+// aborts (76) on any local value that differs bitwise.
 static bool onehop_enabled() {
-    static const bool on = env_on("DENDRO_REMESH_ONEHOP");
+    static const bool on = env_not_off("DENDRO_REMESH_ONEHOP");
     return on;
 }
 

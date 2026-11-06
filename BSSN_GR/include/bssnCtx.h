@@ -428,8 +428,8 @@ class BSSNCtx : public ts::Ctx<BSSNCtx, DendroScalar, unsigned int> {
     /**@brief true once the evolution mesh carries a non-SFC labelling.*/
     bool is_labelled() const { return m_uiIsLabelled; }
 
-    /**@brief DENDRO_REMESH_ONEHOP=1 and the remesh test can run on the
-     * labelled mesh (WAMR refinement mode)*/
+    /**@brief one-hop is on (DENDRO_REMESH_ONEHOP, default on) and the remesh
+     * test can run on the labelled mesh (WAMR refinement mode)*/
     bool onehop_ready() const;
     /**@brief SFC twin of the labelled mesh: the kept one (K1) if it is this
      * mesh's, else a fresh one. collective; the caller owns the result*/

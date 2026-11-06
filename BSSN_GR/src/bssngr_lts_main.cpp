@@ -784,8 +784,9 @@ int main(int argc, char** argv) {
             if (useLTS) bssnCtx->evolve_bh_loc();
 
             if (step != 0 && clk.due(cRemesh, bssn::BSSN_REMESH_TEST_FREQ, step, time)) {
-                // DENDRO_REMESH_ONEHOP=1: the test runs on the labelled mesh
-                // and the field values move once (else the SFC round trip)
+                // one-hop (DENDRO_REMESH_ONEHOP, default on): the test runs
+                // on the labelled mesh and the field values move once (else
+                // the SFC round trip)
                 if (bssnCtx->onehop_ready()) {
                     bssnCtx->remesh_if_needed_onehop(bssn::BSSN_DENDRO_GRAIN_SZ,
                                                      bssn::BSSN_LOAD_IMB_TOL,
