@@ -12,6 +12,7 @@
 #include "derivatives.h"  // full DendroDerivatives type for filter_cako()
 #endif
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
@@ -881,86 +882,101 @@ void bssn_bcs(double *f_rhs, const double *f, const double *dxf,
     unsigned int ie       = sz[0] - PW;
     unsigned int je       = sz[1] - PW;
     unsigned int ke       = sz[2] - PW;
+    // Sommerfeld on the NL nodes nearest each wall (1 = wall node only)
+    const unsigned int NL =
+        std::max(1u, std::min(bssn::BSSN_SOMMERFELD_LAYERS, (ie - ib) / 2));
 
     double x, y, z;
     unsigned int pp;
     double inv_r;
 
     if (bflag & (1u << OCT_DIR_LEFT)) {
-        double x = pmin[0] + ib * hx;
-        for (unsigned int k = kb; k < ke; k++) {
-            z = pmin[2] + k * hz;
-            for (unsigned int j = jb; j < je; j++) {
-                y         = pmin[1] + j * hy;
-                pp        = IDX(ib, j, k);
-                inv_r     = 1.0 / sqrt(x * x + y * y + z * z);
-                f_rhs[pp] = -inv_r * (x * dxf[pp] + y * dyf[pp] + z * dzf[pp] +
-                                      f_falloff * (f[pp] - f_asymptotic));
+        for (unsigned int l = 0; l < NL; l++) {
+            x = pmin[0] + (ib + l) * hx;
+            for (unsigned int k = kb; k < ke; k++) {
+                z = pmin[2] + k * hz;
+                for (unsigned int j = jb; j < je; j++) {
+                    y         = pmin[1] + j * hy;
+                    pp        = IDX(ib + l, j, k);
+                    inv_r     = 1.0 / sqrt(x * x + y * y + z * z);
+                    f_rhs[pp] = -inv_r * (x * dxf[pp] + y * dyf[pp] + z * dzf[pp] +
+                                          f_falloff * (f[pp] - f_asymptotic));
+                }
             }
         }
     }
     if (bflag & (1u << OCT_DIR_RIGHT)) {
-        x = pmin[0] + (ie - 1) * hx;
-        for (unsigned int k = kb; k < ke; k++) {
-            z = pmin[2] + k * hz;
-            for (unsigned int j = jb; j < je; j++) {
-                y         = pmin[1] + j * hy;
-                pp        = IDX((ie - 1), j, k);
-                inv_r     = 1.0 / sqrt(x * x + y * y + z * z);
-                f_rhs[pp] = -inv_r * (x * dxf[pp] + y * dyf[pp] + z * dzf[pp] +
-                                      f_falloff * (f[pp] - f_asymptotic));
+        for (unsigned int l = 0; l < NL; l++) {
+            x = pmin[0] + (ie - 1 - l) * hx;
+            for (unsigned int k = kb; k < ke; k++) {
+                z = pmin[2] + k * hz;
+                for (unsigned int j = jb; j < je; j++) {
+                    y         = pmin[1] + j * hy;
+                    pp        = IDX((ie - 1 - l), j, k);
+                    inv_r     = 1.0 / sqrt(x * x + y * y + z * z);
+                    f_rhs[pp] = -inv_r * (x * dxf[pp] + y * dyf[pp] + z * dzf[pp] +
+                                          f_falloff * (f[pp] - f_asymptotic));
+                }
             }
         }
     }
     if (bflag & (1u << OCT_DIR_DOWN)) {
-        y = pmin[1] + jb * hy;
-        for (unsigned int k = kb; k < ke; k++) {
-            z = pmin[2] + k * hz;
-            for (unsigned int i = ib; i < ie; i++) {
-                x         = pmin[0] + i * hx;
-                inv_r     = 1.0 / sqrt(x * x + y * y + z * z);
-                pp        = IDX(i, jb, k);
-                f_rhs[pp] = -inv_r * (x * dxf[pp] + y * dyf[pp] + z * dzf[pp] +
-                                      f_falloff * (f[pp] - f_asymptotic));
+        for (unsigned int l = 0; l < NL; l++) {
+            y = pmin[1] + (jb + l) * hy;
+            for (unsigned int k = kb; k < ke; k++) {
+                z = pmin[2] + k * hz;
+                for (unsigned int i = ib; i < ie; i++) {
+                    x         = pmin[0] + i * hx;
+                    inv_r     = 1.0 / sqrt(x * x + y * y + z * z);
+                    pp        = IDX(i, jb + l, k);
+                    f_rhs[pp] = -inv_r * (x * dxf[pp] + y * dyf[pp] + z * dzf[pp] +
+                                          f_falloff * (f[pp] - f_asymptotic));
+                }
             }
         }
     }
     if (bflag & (1u << OCT_DIR_UP)) {
-        y = pmin[1] + (je - 1) * hy;
-        for (unsigned int k = kb; k < ke; k++) {
-            z = pmin[2] + k * hz;
-            for (unsigned int i = ib; i < ie; i++) {
-                x         = pmin[0] + i * hx;
-                inv_r     = 1.0 / sqrt(x * x + y * y + z * z);
-                pp        = IDX(i, (je - 1), k);
-                f_rhs[pp] = -inv_r * (x * dxf[pp] + y * dyf[pp] + z * dzf[pp] +
-                                      f_falloff * (f[pp] - f_asymptotic));
+        for (unsigned int l = 0; l < NL; l++) {
+            y = pmin[1] + (je - 1 - l) * hy;
+            for (unsigned int k = kb; k < ke; k++) {
+                z = pmin[2] + k * hz;
+                for (unsigned int i = ib; i < ie; i++) {
+                    x         = pmin[0] + i * hx;
+                    inv_r     = 1.0 / sqrt(x * x + y * y + z * z);
+                    pp        = IDX(i, (je - 1 - l), k);
+                    f_rhs[pp] = -inv_r * (x * dxf[pp] + y * dyf[pp] + z * dzf[pp] +
+                                          f_falloff * (f[pp] - f_asymptotic));
+                }
             }
         }
     }
     if (bflag & (1u << OCT_DIR_BACK)) {
-        z = pmin[2] + kb * hz;
-        for (unsigned int j = jb; j < je; j++) {
-            y = pmin[1] + j * hy;
-            for (unsigned int i = ib; i < ie; i++) {
-                x         = pmin[0] + i * hx;
-                inv_r     = 1.0 / sqrt(x * x + y * y + z * z);
-                pp        = IDX(i, j, kb);
-                f_rhs[pp] = -inv_r * (x * dxf[pp] + y * dyf[pp] + z * dzf[pp] +
-                                      f_falloff * (f[pp] - f_asymptotic));
+        for (unsigned int l = 0; l < NL; l++) {
+            z = pmin[2] + (kb + l) * hz;
+            for (unsigned int j = jb; j < je; j++) {
+                y = pmin[1] + j * hy;
+                for (unsigned int i = ib; i < ie; i++) {
+                    x         = pmin[0] + i * hx;
+                    inv_r     = 1.0 / sqrt(x * x + y * y + z * z);
+                    pp        = IDX(i, j, kb + l);
+                    f_rhs[pp] = -inv_r * (x * dxf[pp] + y * dyf[pp] + z * dzf[pp] +
+                                          f_falloff * (f[pp] - f_asymptotic));
+                }
             }
         }
     }
     if (bflag & (1u << OCT_DIR_FRONT)) {
-        z = pmin[2] + (ke - 1) * hz;
-        for (unsigned int j = jb; j < je; j++) {
-            y = pmin[1] + j * hy;
-            for (unsigned int i = ib; i < ie; i++) {
-                x         = pmin[0] + i * hx;
-                inv_r     = 1.0 / sqrt(x * x + y * y + z * z);
-                pp        = IDX(i, j, (ke - 1));
-                f_rhs[pp] = -inv_r * (x * dxf[pp] + y * dyf[pp] + z * dzf[pp] +
-                                      f_falloff * (f[pp] - f_asymptotic));
+        for (unsigned int l = 0; l < NL; l++) {
+            z = pmin[2] + (ke - 1 - l) * hz;
+            for (unsigned int j = jb; j < je; j++) {
+                y = pmin[1] + j * hy;
+                for (unsigned int i = ib; i < ie; i++) {
+                    x         = pmin[0] + i * hx;
+                    inv_r     = 1.0 / sqrt(x * x + y * y + z * z);
+                    pp        = IDX(i, j, (ke - 1 - l));
+                    f_rhs[pp] = -inv_r * (x * dxf[pp] + y * dyf[pp] + z * dzf[pp] +
+                                          f_falloff * (f[pp] - f_asymptotic));
+                }
             }
         }
     }

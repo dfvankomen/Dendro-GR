@@ -1,8 +1,10 @@
 #include "derivs.h"
 
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
+#include <vector>
 
 #ifdef DENDRO_USE_NEW_DERIVS
 #include "derivatives.h"
@@ -44,27 +46,54 @@ void new_deriv_z(double *const du, const double *const u, const double dz,
     else
         bssn::active_derivs()->grad_z(du, u, dz, sz, bflag);
 }
-void new_deriv_xx(double *const du, const double *const u, const double dx,
-                  const unsigned int *sz, unsigned bflag) {
-    if (s_block_explicit_derivs || s_block_explicit_second)
-        bssn::active_derivs()->grad_xx_explicit(du, u, dx, sz, bflag);
-    else
-        bssn::active_derivs()->grad_xx(du, u, dx, sz, bflag);
+// Overwrite du with the explicit 2nd derivative on the ROWS nodes nearest
+// each physical wall along `axis`; compact everywhere else.
+template <class F>
+void splice_wall_rows(double *const du, const unsigned int *sz, unsigned bflag,
+                      unsigned axis, F explicit_fn) {
+    const bool lo = bflag & (1u << (2 * axis));
+    const bool hi = bflag & (1u << (2 * axis + 1));
+    if (!lo && !hi) return;
+    thread_local std::vector<double> ex;
+    ex.resize((size_t)sz[0] * sz[1] * sz[2]);
+    explicit_fn(ex.data());
+    const unsigned pw  = bssn::BSSN_PADDING_WIDTH;
+    const unsigned len = sz[axis] - 2 * pw;
+    const unsigned rows =
+        std::min(bssn::BSSN_DERIV_BDY_EXPLICIT_SECOND_ROWS, len / 2);
+    for (unsigned k = 0; k < sz[2]; k++)
+        for (unsigned j = 0; j < sz[1]; j++)
+            for (unsigned i = 0; i < sz[0]; i++) {
+                const unsigned a = axis == 0 ? i : (axis == 1 ? j : k);
+                if ((lo && a >= pw && a < pw + rows) ||
+                    (hi && a < sz[axis] - pw && a >= sz[axis] - pw - rows)) {
+                    const size_t pp =
+                        i + (size_t)sz[0] * (j + (size_t)sz[1] * k);
+                    du[pp] = ex[pp];
+                }
+            }
 }
-void new_deriv_yy(double *const du, const double *const u, const double dy,
-                  const unsigned int *sz, unsigned bflag) {
-    if (s_block_explicit_derivs || s_block_explicit_second)
-        bssn::active_derivs()->grad_yy_explicit(du, u, dy, sz, bflag);
-    else
-        bssn::active_derivs()->grad_yy(du, u, dy, sz, bflag);
-}
-void new_deriv_zz(double *const du, const double *const u, const double dz,
-                  const unsigned int *sz, unsigned bflag) {
-    if (s_block_explicit_derivs || s_block_explicit_second)
-        bssn::active_derivs()->grad_zz_explicit(du, u, dz, sz, bflag);
-    else
-        bssn::active_derivs()->grad_zz(du, u, dz, sz, bflag);
-}
+
+#define NEW_DERIV_SECOND(NAME, GRAD, AXIS)                                     \
+    void NAME(double *const du, const double *const u, const double h,       \
+              const unsigned int *sz, unsigned bflag) {                        \
+        auto *d = bssn::active_derivs();                                       \
+        if (s_block_explicit_derivs ||                                         \
+            (s_block_explicit_second &&                                        \
+             bssn::BSSN_DERIV_BDY_EXPLICIT_SECOND_ROWS == 0)) {                \
+            d->GRAD##_explicit(du, u, h, sz, bflag);                           \
+            return;                                                            \
+        }                                                                      \
+        d->GRAD(du, u, h, sz, bflag);                                          \
+        if (s_block_explicit_second)                                           \
+            splice_wall_rows(du, sz, bflag, AXIS, [&](double *ex) {            \
+                d->GRAD##_explicit(ex, u, h, sz, bflag);                       \
+            });                                                                \
+    }
+NEW_DERIV_SECOND(new_deriv_xx, grad_xx, 0)
+NEW_DERIV_SECOND(new_deriv_yy, grad_yy, 1)
+NEW_DERIV_SECOND(new_deriv_zz, grad_zz, 2)
+#undef NEW_DERIV_SECOND
 }  // namespace
 #endif
 

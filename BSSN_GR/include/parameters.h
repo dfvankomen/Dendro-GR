@@ -58,6 +58,8 @@ extern std::string BSSN_DERIV_PUNCTURE_FALLBACK_SECOND;
 // Outer-boundary blocks (bflag != 0) use the explicit 2nd-deriv fallback:
 // compact 2nd-deriv wall closures are unstable there.
 extern bool BSSN_DERIV_BDY_EXPLICIT_SECOND;
+// 0 = whole block; N > 0 = only the N nodes nearest each wall
+extern unsigned int BSSN_DERIV_BDY_EXPLICIT_SECOND_ROWS;
 
 /**
  * @brief Non-owning bridge to the BSSNCtx-owned DendroDerivatives instances:
@@ -388,6 +390,10 @@ extern double BSSN_LAMBDA_F[2];
 /**@brief : parameters for eta_damping function */
 extern double BSSN_ETA_R0;
 extern double BSSN_ETA_POWER[2];
+
+// Sommerfeld rhs on the N nodes nearest each outer wall (1 = wall node only);
+// rhs_experimental.cpp only, pristine rhs.cpp ignores it
+extern unsigned int BSSN_SOMMERFELD_LAYERS;
 
 /**@brief : parameters for RIT eta_damping function */
 extern double RIT_ETA_OUTER;
