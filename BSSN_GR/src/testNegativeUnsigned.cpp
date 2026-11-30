@@ -20,7 +20,8 @@ namespace {
 std::string readWith(const char* par, const char* key, std::int64_t value) {
     const char* changed = "testNegativeUnsigned.toml";
     toml::value root    = toml::parse(par);
-    root[key]           = value;
+    // a fresh value: assigning an integer keeps the old `5_000` format
+    root[key]           = toml::value(value);
     std::ofstream(changed) << root;
 
     std::string error;
