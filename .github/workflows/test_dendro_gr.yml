@@ -30,6 +30,13 @@ jobs:
         run: cmake -S . -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DBSSN_ENABLE_VTU_CONSTRAINT_OUT=OFF -DBSSN_ENABLE_VTU_OUTPUT=OFF -DBSSN_EXTRACT_GRAVITATIONAL_WAVES=OFF
       - name: Build Test Targets
         run: cmake --build ${{github.workspace}}/build --parallel $(nproc) --config ${{env.BUILD_TYPE}} --target bssnSolver
+      - name: An unsupported TS_MODE stops with a nonzero exit status
+        run: |
+          cd ${{github.workspace}}/build/BSSN_GR
+          if mpirun -np 1 ./bssnSolver ../../BSSN_GR/pars/q1.tinytest.par.toml 0 > ts_mode.log 2>&1; then
+            echo "bssnSolver exited 0 without running"; exit 1
+          fi
+          grep "Not starting solver, ts_mode needs to be set to 1" ts_mode.log
       - name: Test BSSN Solver with "Small" tests
         run: cd ${{github.workspace}}/build/BSSN_GR ; mpirun -np 4 ./bssnSolver ../../BSSN_GR/pars/q1.tinytest.par.toml
       - name: Smoke test the BSSN solver (grid setup, remesh, ~4 RK steps)

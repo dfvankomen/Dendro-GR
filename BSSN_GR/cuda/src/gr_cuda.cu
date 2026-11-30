@@ -527,6 +527,12 @@ int main(int argc, char** argv) {
         delete bssnCtx;
         delete tmp_mesh;
         delete ets;
+    } else {
+        if (!rank)
+            std::cerr << RED
+                      << "Not starting solver, ts_mode needs to be set to 1!"
+                      << NRM << std::endl;
+        MPI_Abort(comm, 1);
     }
 
     MPI_Finalize();
