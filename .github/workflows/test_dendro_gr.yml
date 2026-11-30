@@ -29,18 +29,34 @@ jobs:
       - name: CMake Configuration
         run: cmake -S . -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DBSSN_ENABLE_VTU_CONSTRAINT_OUT=OFF -DBSSN_ENABLE_VTU_OUTPUT=OFF -DBSSN_EXTRACT_GRAVITATIONAL_WAVES=OFF
       - name: Build Test Targets
-        run: cmake --build ${{github.workspace}}/build --parallel $(nproc) --config ${{env.BUILD_TYPE}} --target bssnSolver testParamDump
+        run: cmake --build ${{github.workspace}}/build --parallel $(nproc) --config ${{env.BUILD_TYPE}} --target bssnSolver
       - name: The parameter dump reads back to the same run
-        run: cd ${{github.workspace}}/build/BSSN_GR ; ./testParamDump ../../BSSN_GR/pars/q1.tinytest.par.toml
-      - name: The dump also keeps the derivative keys, which only this build has
         run: |
-          cmake -S . -B ${{github.workspace}}/build-derivs -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DDENDRO_USE_NEW_DERIVS=ON -DBSSN_ENABLE_VTU_CONSTRAINT_OUT=OFF -DBSSN_ENABLE_VTU_OUTPUT=OFF -DBSSN_EXTRACT_GRAVITATIONAL_WAVES=OFF
-          cmake --build ${{github.workspace}}/build-derivs --parallel $(nproc) --target testParamDump
-          cd ${{github.workspace}}/build-derivs/BSSN_GR ; ./testParamDump ../../BSSN_GR/pars/q1.tinytest.par.toml
+          cmake --build ${{github.workspace}}/build --parallel $(nproc) --config ${{env.BUILD_TYPE}} --target testParamDump
+          cd ${{github.workspace}}/build/BSSN_GR ; ./testParamDump ../../BSSN_GR/pars/q1.tinytest.par.toml
       - name: Test BSSN Solver with "Small" tests
         run: cd ${{github.workspace}}/build/BSSN_GR ; mpirun -np 4 ./bssnSolver ../../BSSN_GR/pars/q1.tinytest.par.toml
       - name: Smoke test the BSSN solver (grid setup, remesh, ~4 RK steps)
         run: cd ${{github.workspace}}/build/BSSN_GR ; mpirun -np 4 ./bssnSolver ../../BSSN_GR/pars/q1.smoke.par.toml
+
+  # the derivative keys exist only with DENDRO_USE_NEW_DERIVS
+  build-test-derivs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v2
+        with:
+          submodules: "true"
+      - name: Setup MPI
+        uses: mpi4py/setup-mpi@v1
+      - name: Install GSL/BLAS/LAPACK
+        run: sudo apt-get install -y libgsl-dev libblas-dev liblapack-dev
+      - name: CMake Configuration (new derivatives)
+        run: cmake -S . -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DDENDRO_USE_NEW_DERIVS=ON -DBSSN_ENABLE_VTU_CONSTRAINT_OUT=OFF -DBSSN_ENABLE_VTU_OUTPUT=OFF -DBSSN_EXTRACT_GRAVITATIONAL_WAVES=OFF
+      - name: The parameter dump keeps the derivative keys
+        run: |
+          cmake --build ${{github.workspace}}/build --parallel $(nproc) --config ${{env.BUILD_TYPE}} --target testParamDump
+          cd ${{github.workspace}}/build/BSSN_GR ; ./testParamDump ../../BSSN_GR/pars/q1.tinytest.par.toml
 
   # WITH_CUDA is OFF by default, so nothing else compiles bssnCtxGPU.cu -- GPU
   # code can sit broken indefinitely. Runners have no GPU, so this is a
