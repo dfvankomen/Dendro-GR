@@ -29,7 +29,14 @@ jobs:
       - name: CMake Configuration
         run: cmake -S . -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DBSSN_ENABLE_VTU_CONSTRAINT_OUT=OFF -DBSSN_ENABLE_VTU_OUTPUT=OFF -DBSSN_EXTRACT_GRAVITATIONAL_WAVES=OFF
       - name: Build Test Targets
-        run: cmake --build ${{github.workspace}}/build --parallel $(nproc) --config ${{env.BUILD_TYPE}} --target bssnSolver
+        run: cmake --build ${{github.workspace}}/build --parallel $(nproc) --config ${{env.BUILD_TYPE}} --target bssnSolver testParamDump
+      - name: The parameter dump reads back to the same run
+        run: cd ${{github.workspace}}/build/BSSN_GR ; ./testParamDump ../../BSSN_GR/pars/q1.tinytest.par.toml
+      - name: The dump also keeps the derivative keys, which only this build has
+        run: |
+          cmake -S . -B ${{github.workspace}}/build-derivs -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DDENDRO_USE_NEW_DERIVS=ON
+          cmake --build ${{github.workspace}}/build-derivs --parallel $(nproc) --target testParamDump
+          cd ${{github.workspace}}/build-derivs/BSSN_GR ; ./testParamDump ../../BSSN_GR/pars/q1.tinytest.par.toml
       - name: Test BSSN Solver with "Small" tests
         run: cd ${{github.workspace}}/build/BSSN_GR ; mpirun -np 4 ./bssnSolver ../../BSSN_GR/pars/q1.tinytest.par.toml
       - name: Smoke test the BSSN solver (grid setup, remesh, ~4 RK steps)
