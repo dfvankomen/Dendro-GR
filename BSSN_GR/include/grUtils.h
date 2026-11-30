@@ -52,6 +52,13 @@ void printGitInformation(int rank, std::vector<std::string> arg_s);
 void readParamFile(const char* fName, MPI_Comm comm);
 
 /**
+ * @brief: The right-hand-side terms the read parameters turn on that the CUDA
+ * kernels do not evolve.
+ * @return one "KEY = value (TERM)" string per term, empty if there are none.
+ * */
+std::vector<std::string> gpuIgnoredTerms();
+
+/**
  * @brief dump the read parameter files.
  *
  * @param sout
