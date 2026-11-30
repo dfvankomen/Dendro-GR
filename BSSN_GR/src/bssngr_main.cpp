@@ -897,8 +897,11 @@ int main(int argc, char** argv) {
         delete mesh;
 
     } else {
-        std::cout << RED << "Not starting solver, ts_mode needs to be set to 1!"
-                  << NRM << std::endl;
+        if (!rank)
+            std::cerr << RED
+                      << "Not starting solver, ts_mode needs to be set to 1!"
+                      << NRM << std::endl;
+        MPI_Abort(comm, 1);
     }
 
     MPI_Finalize();
