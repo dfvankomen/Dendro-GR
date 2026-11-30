@@ -384,7 +384,12 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
             } else if (auto* p =
                            std::any_cast<std::reference_wrapper<unsigned int>>(
                                &param.value_reference)) {
-                p->get() = pardata[param.key].as_integer();
+                const std::int64_t value = pardata[param.key].as_integer();
+                if (value < 0)
+                    throw std::runtime_error(param.key + " = " +
+                                             std::to_string(value) +
+                                             " must not be negative");
+                p->get() = value;
             } else if (auto* p =
                            std::any_cast<std::reference_wrapper<std::string>>(
                                &param.value_reference)) {
