@@ -234,8 +234,6 @@ void dumpParamFile(std::ostream& sout, int root, MPI_Comm comm) {
         sout << YLW
              << "\tBSSN_VTKHDF_COMPRESSION :" << bssn::BSSN_VTKHDF_COMPRESSION
              << NRM << std::endl;
-        sout << YLW << "\tBSSN_IO_OUTPUT_GAP :" << bssn::BSSN_IO_OUTPUT_GAP
-             << NRM << std::endl;
         sout << YLW << "\tBSSN_DENDRO_GRAIN_SZ :" << bssn::BSSN_DENDRO_GRAIN_SZ
              << NRM << std::endl;
         sout << YLW << "\tBSSN_ASYNC_COMM_K :" << bssn::BSSN_ASYNC_COMM_K << NRM
@@ -318,8 +316,6 @@ void dumpParamFile(std::ostream& sout, int root, MPI_Comm comm) {
              << std::endl;
         sout << YLW << "\tCHI_FLOOR :" << bssn::CHI_FLOOR << NRM << std::endl;
         sout << YLW << "\tBSSN_TRK0 :" << bssn::BSSN_TRK0 << NRM << std::endl;
-        sout << YLW << "\tDISSIPATION_TYPE :" << bssn::DISSIPATION_TYPE << NRM
-             << std::endl;
         sout << YLW << "\tKO_DISS_SIGMA :" << bssn::KO_DISS_SIGMA << NRM
              << std::endl;
 
@@ -527,7 +523,7 @@ void dumpParamFile(std::ostream& sout, int root, MPI_Comm comm) {
              << std::endl;
         quickPrintVector(AEH::NTHETA_ARRAY, sout,
                          std::string(YLW) + "\t\tNTHETA_ARRAY");
-        sout << YLW << "\t\tNPHI_MAX: " << AEH::NTHETA_MAX << NRM << std::endl;
+        sout << YLW << "\t\tNPHI_MAX: " << AEH::NPHI_MAX << NRM << std::endl;
         quickPrintVector(AEH::NPHI_ARRAY, sout,
                          std::string(YLW) + "\t\tNPHI_ARRAY");
         sout << YLW << "\t\tAEH_SAVE_DIR: " << AEH::AEH_SAVE_DIR << NRM
