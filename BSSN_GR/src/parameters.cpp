@@ -39,7 +39,6 @@ unsigned int BSSN_REMESH_TEST_FREQ = 10;
 unsigned int BSSN_REMESH_TEST_FREQ_AFTER_MERGER        = 10;
 unsigned int BSSN_MAX_MESH_ELEMENTS                    = 0;
 unsigned int BSSN_GW_EXTRACT_FREQ_AFTER_MERGER         = 10;
-double BSSN_IO_OUTPUT_GAP                              = 1.0;
 
 unsigned int BSSN_USE_WAVELET_TOL_FUNCTION             = 0;
 double BSSN_WAVELET_TOL                                = 0.0001;
@@ -178,8 +177,6 @@ bool BSSN_DERIV_BDY_EXPLICIT_SECOND                     = false;
 double RIT_ETA_OUTER                                     = 0.25;
 double RIT_ETA_CENTRAL                                   = 2.0;
 double RIT_ETA_WIDTH                                     = 40.0;
-
-unsigned int DISSIPATION_TYPE                            = 0;
 
 unsigned int BSSN_DENDRO_GRAIN_SZ                        = 1000;
 
@@ -470,8 +467,6 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
         {"BSSN_IO_OUTPUT_FREQ", bssn::BSSN_IO_OUTPUT_FREQ},
         {"BSSN_REMESH_TEST_FREQ", bssn::BSSN_REMESH_TEST_FREQ},
         {"BSSN_CHECKPT_FREQ", bssn::BSSN_CHECKPT_FREQ},
-        // {"BSSN_IO_OUTPUT_GAP", bssn::BSSN_IO_OUTPUT_GAP, true}, // this
-        // is actually unused!
         {"BSSN_VTU_FILE_PREFIX", bssn::BSSN_VTU_FILE_PREFIX},
         {"BSSN_CHKPT_FILE_PREFIX", bssn::BSSN_CHKPT_FILE_PREFIX},
         {"BSSN_PROFILE_FILE_PREFIX", bssn::BSSN_PROFILE_FILE_PREFIX},
@@ -616,7 +611,6 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
         {"BSSN_ELE_ORDER", bssn::BSSN_ELE_ORDER, UseInitialValue},
         {"BSSN_HYBRID_RHS_SCHEDULE", bssn::BSSN_HYBRID_RHS_SCHEDULE,
          UseInitialValue},
-        {"DISSIPATION_TYPE", bssn::DISSIPATION_TYPE, UseInitialValue},
         {"BSSN_CFL_FACTOR", bssn::BSSN_CFL_FACTOR, UseInitialValue},
         {"BSSN_VTU_Z_SLICE_ONLY", bssn::BSSN_VTU_Z_SLICE_ONLY, UseInitialValue},
         {"BSSN_VTU_X_SLICE", bssn::BSSN_VTU_X_SLICE, UseInitialValue},
@@ -1276,6 +1270,31 @@ void writeParamTOMLFile(const char* fName, MPI_Comm comm) {
             {"CHI_FLOOR", bssn::CHI_FLOOR},
             {"BSSN_TRK0", bssn::BSSN_TRK0},
             {"KO_DISS_SIGMA", bssn::KO_DISS_SIGMA},
+            {"BSSN_NOISE_AMP", bssn::BSSN_NOISE_AMP},
+            {"BSSN_HYBRID_RHS_SCHEDULE", bssn::BSSN_HYBRID_RHS_SCHEDULE},
+#ifdef DENDRO_USE_NEW_DERIVS
+            {"BSSN_DERIVTYPE_FIRST", bssn::BSSN_DERIVTYPE_FIRST},
+            {"BSSN_DERIVTYPE_SECOND", bssn::BSSN_DERIVTYPE_SECOND},
+            {"BSSN_DERIV_POSTRHS_FILTER", bssn::BSSN_DERIV_POSTRHS_FILTER},
+            {"BSSN_DERIV_FIRST_COEFFS", bssn::BSSN_DERIV_FIRST_COEFFS},
+            {"BSSN_DERIV_SECOND_COEFFS", bssn::BSSN_DERIV_SECOND_COEFFS},
+            {"BSSN_DERIV_FIRST_MATID", bssn::BSSN_DERIV_FIRST_MATID},
+            {"BSSN_DERIV_SECOND_MATID", bssn::BSSN_DERIV_SECOND_MATID},
+            {"BSSN_DERIV_INMATFILT_FIRST", bssn::BSSN_DERIV_INMATFILT_FIRST},
+            {"BSSN_DERIV_INMATFILT_SECOND", bssn::BSSN_DERIV_INMATFILT_SECOND},
+            {"BSSN_DERIV_INMATFILT_FIRST_COEFFS",
+             bssn::BSSN_DERIV_INMATFILT_FIRST_COEFFS},
+            {"BSSN_DERIV_INMATFILT_SECOND_COEFFS",
+             bssn::BSSN_DERIV_INMATFILT_SECOND_COEFFS},
+            {"BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS",
+             bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS},
+            {"BSSN_DERIV_PUNCTURE_FALLBACK_FIRST",
+             bssn::BSSN_DERIV_PUNCTURE_FALLBACK_FIRST},
+            {"BSSN_DERIV_PUNCTURE_FALLBACK_SECOND",
+             bssn::BSSN_DERIV_PUNCTURE_FALLBACK_SECOND},
+            {"BSSN_DERIV_BDY_EXPLICIT_SECOND",
+             bssn::BSSN_DERIV_BDY_EXPLICIT_SECOND},
+#endif
             {"BSSN_ETA_R0", bssn::BSSN_ETA_R0},
             {"BSSN_USE_WAVELET_TOL_FUNCTION",
              bssn::BSSN_USE_WAVELET_TOL_FUNCTION},
@@ -1337,7 +1356,6 @@ void writeParamTOMLFile(const char* fName, MPI_Comm comm) {
             {"BSSN_EPSILON_CAKO_OTHER", bssn::BSSN_EPSILON_CAKO_OTHER},
             {"BSSN_CAHD_C", bssn::BSSN_CAHD_C},
             {"BSSN_ELE_ORDER", bssn::BSSN_ELE_ORDER},
-            {"DISSIPATION_TYPE", bssn::DISSIPATION_TYPE},
             {"BSSN_CFL_FACTOR", bssn::BSSN_CFL_FACTOR},
             {"BSSN_VTU_Z_SLICE_ONLY", bssn::BSSN_VTU_Z_SLICE_ONLY},
             {"BSSN_VTU_X_SLICE", bssn::BSSN_VTU_X_SLICE},
@@ -1376,6 +1394,10 @@ void writeParamTOMLFile(const char* fName, MPI_Comm comm) {
             // CALCULATED optionals just for convenience
             {"BSSN_GW_EXTRACT_FREQ", bssn::BSSN_GW_EXTRACT_FREQ},
             {"BSSN_TIME_STEP_OUTPUT_FREQ", bssn::BSSN_TIME_STEP_OUTPUT_FREQ},
+            {"BSSN_TERMINAL_OUTPUT_EVOL_INDICES",
+             bssn::BSSN_TERMINAL_OUTPUT_EVOL_INDICES},
+            {"BSSN_TERMINAL_OUTPUT_CONST_INDICES",
+             bssn::BSSN_TERMINAL_OUTPUT_CONST_INDICES},
             {"BSSN_BH1_MAX_LEV", bssn::BSSN_BH1_MAX_LEV},
             {"BSSN_BH2_MAX_LEV", bssn::BSSN_BH2_MAX_LEV}};
 
