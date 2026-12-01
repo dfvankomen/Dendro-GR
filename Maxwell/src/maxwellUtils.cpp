@@ -361,7 +361,7 @@ void blockAdaptiveOctree(std::vector<ot::TreeNode>& tmpNodes,
     xRange_b =
         pt_g_min[0];  //(rank*(pt_g_max[0]-pt_g_min[0]))/npes + pt_g_min[0];
     xRange_e =
-        pt_g_max[1];  //((rank+1)*(pt_g_max[0]-pt_g_min[0]))/npes + pt_g_min[0];
+        pt_g_max[0];  //((rank+1)*(pt_g_max[0]-pt_g_min[0]))/npes + pt_g_min[0];
 
     unsigned int stepSz = 1u << (maxDepth - regLev);
 
