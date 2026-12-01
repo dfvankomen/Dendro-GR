@@ -1277,6 +1277,7 @@ void writeParamTOMLFile(const char* fName, MPI_Comm comm) {
             {"BSSN_TRK0", bssn::BSSN_TRK0},
             {"KO_DISS_SIGMA", bssn::KO_DISS_SIGMA},
             {"BSSN_NOISE_AMP", bssn::BSSN_NOISE_AMP},
+            {"BSSN_HYBRID_RHS_SCHEDULE", bssn::BSSN_HYBRID_RHS_SCHEDULE},
 #ifdef DENDRO_USE_NEW_DERIVS
             {"BSSN_DERIVTYPE_FIRST", bssn::BSSN_DERIVTYPE_FIRST},
             {"BSSN_DERIVTYPE_SECOND", bssn::BSSN_DERIVTYPE_SECOND},
@@ -1361,7 +1362,6 @@ void writeParamTOMLFile(const char* fName, MPI_Comm comm) {
             {"BSSN_EPSILON_CAKO_OTHER", bssn::BSSN_EPSILON_CAKO_OTHER},
             {"BSSN_CAHD_C", bssn::BSSN_CAHD_C},
             {"BSSN_ELE_ORDER", bssn::BSSN_ELE_ORDER},
-            {"BSSN_HYBRID_RHS_SCHEDULE", bssn::BSSN_HYBRID_RHS_SCHEDULE},
             {"DISSIPATION_TYPE", bssn::DISSIPATION_TYPE},
             {"BSSN_CFL_FACTOR", bssn::BSSN_CFL_FACTOR},
             {"BSSN_VTU_Z_SLICE_ONLY", bssn::BSSN_VTU_Z_SLICE_ONLY},
