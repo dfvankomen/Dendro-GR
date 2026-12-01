@@ -44,3 +44,10 @@ if(WITH_CUDA)
   target_include_directories(fluidSolver PRIVATE ${CUDA_INCLUDE_DIRS})
 endif()
 target_link_libraries(fluidSolver dendro5 ${LAPACK_LIBRARIES} ${MPI_LIBRARIES} m)
+
+# extents of the block-adaptive initial octree; exits nonzero on fail
+set(FLUID_TEST_SRC ${FLUID_SRC})
+list(REMOVE_ITEM FLUID_TEST_SRC src/fluid.cpp)
+add_executable(testFluidBlockAdaptiveOctree src/testFluidBlockAdaptiveOctree.cpp ${FLUID_TEST_SRC})
+target_include_directories(testFluidBlockAdaptiveOctree PRIVATE $<TARGET_PROPERTY:fluidSolver,INCLUDE_DIRECTORIES>)
+target_link_libraries(testFluidBlockAdaptiveOctree dendro5 ${LAPACK_LIBRARIES} ${MPI_LIBRARIES} m)
