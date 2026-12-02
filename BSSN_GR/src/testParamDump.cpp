@@ -1,7 +1,8 @@
 /**
  * @brief The parameter dump must read back to the values it was written from.
  * Oracle: the values set below, all different from the compiled defaults.
- * Catches a run parameter missing from writeParamTOMLFile.
+ * Catches a run parameter missing from writeParamTOMLFile, and a log file name
+ * that gains a second time stamp when the dump is read back.
  */
 #include <mpi.h>
 
@@ -102,8 +103,15 @@ int main(int argc, char** argv) {
     std::apply([](const auto&... e) { (e.check(), ...); }, entries);
     std::remove(dump);
 
+    // the reader stamps the name once; a dump must not carry that stamp back
+    const std::string& log = bssn::DENDRO_LOG_FILE;
+    if (log.find(".log") != log.rfind(".log")) {
+        std::cout << "FAIL DENDRO_LOG_FILE read back as " << log << std::endl;
+        failures++;
+    }
+
     std::cout << (failures ? "FAILED" : "PASS") << " testParamDump: "
-              << std::tuple_size<decltype(entries)>::value << " keys, "
+              << std::tuple_size<decltype(entries)>::value + 1 << " keys, "
               << failures << " lost" << std::endl;
     MPI_Finalize();
     return failures ? 1 : 0;
