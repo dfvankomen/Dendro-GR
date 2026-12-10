@@ -230,7 +230,9 @@ class BSSNCtxGPU : public ts::Ctx<BSSNCtxGPU, DendroScalar, unsigned int> {
 
     int grid_transfer(const ot::Mesh* m_new);
 
-    int host_to_device_sync();
+    /**@brief copy CPU_EV to GPU_EV on ranks active on pMesh, the mesh both
+     * vectors are sized for (in grid_transfer, the new mesh). */
+    int host_to_device_sync(const ot::Mesh* pMesh);
 
     int device_to_host_sync();
 
