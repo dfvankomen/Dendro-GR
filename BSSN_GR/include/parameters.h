@@ -437,6 +437,13 @@ extern RefinementMode BSSN_REFINEMENT_MODE;
  * initial grid converge */
 extern bool BSSN_USE_SET_REF_MODE_FOR_INITIAL_CONVERGE;
 
+/**@brief: build the mesh exactly as CCZ4 does, for CCZ4<->BSSN comparisons.
+ * Under BH_WAMR: dendrolib wavelet remesh (isReMeshUnzip) first, then the
+ * promote-only dendrolib onion (bh_refine.h, ratio BSSN_AMR_R_RATIO) instead
+ * of bssn::isRemeshBH + addRemeshWAMR. The initial-grid loop is the shared
+ * Ctx::refine_initial_grid. Default false (original BSSN behavior). */
+extern bool BSSN_MESH_MATCH_CCZ4;
+
 /**@brief: if true output only the z slice*/
 extern bool BSSN_VTU_Z_SLICE_ONLY;
 

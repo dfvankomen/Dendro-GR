@@ -205,6 +205,7 @@ double BSSN_EH_COARSEN_VAL                      = 0.4;
 RefinementMode BSSN_REFINEMENT_MODE             = RefinementMode::WAMR;
 
 bool BSSN_USE_SET_REF_MODE_FOR_INITIAL_CONVERGE = false;
+bool BSSN_MESH_MATCH_CCZ4                        = false;
 
 bool BSSN_VTU_Z_SLICE_ONLY                      = true;
 
@@ -588,6 +589,7 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
         {"BSSN_BH2_CONSTRAINT_R", bssn::BSSN_BH2_CONSTRAINT_R, UseInitialValue},
         {"BSSN_USE_SET_REF_MODE_FOR_INITIAL_CONVERGE",
          bssn::BSSN_USE_SET_REF_MODE_FOR_INITIAL_CONVERGE, UseInitialValue},
+        {"BSSN_MESH_MATCH_CCZ4", bssn::BSSN_MESH_MATCH_CCZ4, UseInitialValue},
         {"BSSN_NYQUIST_M", bssn::BSSN_NYQUIST_M, UseInitialValue},
         {"BSSN_SCALE_VTU_AND_GW_EXTRACTION",
          bssn::BSSN_SCALE_VTU_AND_GW_EXTRACTION, UseInitialValue},
@@ -1233,6 +1235,7 @@ void writeParamTOMLFile(const char* fName, MPI_Comm comm) {
             {"BSSN_BH2_CONSTRAINT_R", bssn::BSSN_BH2_CONSTRAINT_R},
             {"BSSN_USE_SET_REF_MODE_FOR_INITIAL_CONVERGE",
              bssn::BSSN_USE_SET_REF_MODE_FOR_INITIAL_CONVERGE},
+            {"BSSN_MESH_MATCH_CCZ4", bssn::BSSN_MESH_MATCH_CCZ4},
             {"BSSN_NYQUIST_M", bssn::BSSN_NYQUIST_M},
             {"BSSN_SCALE_VTU_AND_GW_EXTRACTION",
              bssn::BSSN_SCALE_VTU_AND_GW_EXTRACTION},

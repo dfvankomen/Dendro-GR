@@ -25,6 +25,7 @@
 #include <iomanip>
 #include <vector>
 
+#include "bh_refine.h"  // dendro_gr::isRemeshBH (BSSN_MESH_MATCH_CCZ4)
 #include "grUtils.h"
 #include "logger.h"
 #include "mathUtils.h"   // normRMSE, vecMin/vecMax(ptr,n,comm)
@@ -516,6 +517,15 @@ int BSSNCtx::initialize() {
     // calculate the initial size of the grid
     this->calculate_full_grid_size();
 
+    // WQM(2026-10-29): CCZ4 runs the shared Ctx loop (up to max_iter remeshes,
+    // stop on a stable element count). The loop below stops one iteration
+    // earlier, which changes the final mesh whenever it never settles.
+    if (bssn::BSSN_MESH_MATCH_CCZ4) {
+        this->refine_initial_grid(gcomm, max_iter, bssn::BSSN_DENDRO_GRAIN_SZ,
+                                  bssn::BSSN_LOAD_IMB_TOL,
+                                  bssn::BSSN_SPLIT_FIX);
+        this->calculate_full_grid_size();
+    } else
     do {
         // hold on to the "old numbers" for final check
         oldElements_g   = m_uiGlobalMeshElements;
@@ -1694,6 +1704,33 @@ bool BSSNCtx::is_remesh() {
     } else if (bssn::BSSN_REFINEMENT_MODE == bssn::RefinementMode::BH_LOC) {
         isRefine = bssn::isRemeshBH(m_uiMesh, m_uiBHLoc, this->get_bh_history(),
                                     AEH::ah_bah.get());
+    } else if (bssn::BSSN_REFINEMENT_MODE == bssn::RefinementMode::BH_WAMR &&
+               bssn::BSSN_MESH_MATCH_CCZ4) {
+        // WQM(2026-10-29): CCZ4's BH_WAMR (ccz4Ctx.cpp is_remesh): dendrolib
+        // wavelet remesh first, then the onion only promotes its flags.
+        const bool isR1 = m_uiMesh->isReMeshUnzip(
+            (const DendroScalar**)unzipVar, refineVarIds,
+            bssn::BSSN_NUM_REFINE_VARS, waveletTolFunc, amr_coarse_fac);
+
+        dendro_gr::BHLocCfg cfg;
+        // inert (mass-0) punctures get no onion, as in CCZ4
+        constexpr double BH_ACTIVE_MASS_TOL = 1.0e-6;
+        if (bssn::BH1.getBHMass() > BH_ACTIVE_MASS_TOL) {
+            cfg.bh_locations.push_back(m_uiBHLoc[0]);
+            cfg.bh_amr_radii.push_back(bssn::BSSN_BH1_AMR_R);
+            cfg.bh_max_levels.push_back(bssn::BSSN_BH1_MAX_LEV);
+        }
+        if (bssn::BH2.getBHMass() > BH_ACTIVE_MASS_TOL) {
+            cfg.bh_locations.push_back(m_uiBHLoc[1]);
+            cfg.bh_amr_radii.push_back(bssn::BSSN_BH2_AMR_R);
+            cfg.bh_max_levels.push_back(bssn::BSSN_BH2_MAX_LEV);
+        }
+        cfg.ratio     = bssn::BSSN_AMR_R_RATIO;
+        cfg.min_level = bssn::BSSN_MINDEPTH;
+        cfg.overwrite = false;
+        const bool isR2 = dendro_gr::isRemeshBH(m_uiMesh, cfg);
+
+        isRefine = (isR1 || isR2);
     } else if (bssn::BSSN_REFINEMENT_MODE == bssn::RefinementMode::BH_WAMR) {
         // BHLB refinement for baseline
         const bool isR1 = bssn::isRemeshBH(

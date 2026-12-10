@@ -348,6 +348,8 @@ void dumpParamFile(std::ostream& sout, int root, MPI_Comm comm) {
 
         sout << YLW << "\tBSSN_REFINEMENT_MODE :" << bssn::BSSN_REFINEMENT_MODE
              << NRM << std::endl;
+        sout << YLW << "\tBSSN_MESH_MATCH_CCZ4 :" << bssn::BSSN_MESH_MATCH_CCZ4
+             << NRM << std::endl;
         sout << YLW << "\tBSSN_USE_SET_REF_MODE_FOR_INITIAL_CONVERGE :"
              << bssn::BSSN_USE_SET_REF_MODE_FOR_INITIAL_CONVERGE << NRM
              << std::endl;
