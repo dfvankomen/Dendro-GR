@@ -9,7 +9,7 @@ mkdir -p "$dir" || exit 1
 passed=0
 failed=0
 
-# check <mode> <ok|abort> <text the output must contain>
+# check <mode> <ok|abort> <text the output must contain> [<second text>]
 check() {
     out=$($LAUNCH "$bin" "$1" "$dir/$1" 2>&1)
     status=$?
@@ -23,13 +23,17 @@ check() {
     *"$3"*) ;;
     *) ok=0 ;;
     esac
+    case "$out" in
+    *"$4"*) ;;
+    *) ok=0 ;;
+    esac
     if [ "$ok" -eq 1 ]; then
         passed=$((passed + 1))
         echo "PASS $1"
     else
         failed=$((failed + 1))
         printf '%s\n' "$out"
-        echo "FAIL $1: exit $status, expected $2 with '$3'"
+        echo "FAIL $1: exit $status, expected $2 with '$3' ${4:+and '$4'}"
     fi
 }
 
@@ -49,6 +53,8 @@ check truncated_header abort "is truncated"
 check truncated_body abort "is truncated"
 check bad_magic abort "has a damaged parameter header"
 check bare_mass_search ok "bare mass search: 0 mismatches"
+check bare_mass_unsolved abort "solved_m_plus is " "TPID_GIVE_BARE_MASS = 1"
+check bare_mass_unsolved_minus abort "solved_m_minus is " "TPID_GIVE_BARE_MASS = 1"
 check target_ignored ok "RESTORED"
 
 echo "testTPBinHeader: $passed passed, $failed failed"
