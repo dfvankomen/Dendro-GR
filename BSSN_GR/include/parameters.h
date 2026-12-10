@@ -585,6 +585,8 @@ extern double adm_tol;
 extern double Newton_tol;
 extern std::string FILE_PREFIX;
 extern bool replace_lapse_with_sqrt_chi;
+// refuse a solver data file without the parameter header instead of warning
+extern bool require_bin_header;
 }  // namespace TPID
 
 /**@brief parameters related to BH location extraction*/
