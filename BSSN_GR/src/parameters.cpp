@@ -643,6 +643,7 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
         {"TPID_FILEPREFIX", TPID::FILE_PREFIX, UseInitialValue},
         {"TPID_REPLACE_LAPSE_WITH_SQRT_CHI", TPID::replace_lapse_with_sqrt_chi,
          UseInitialValue},
+        {"TPID_REQUIRE_BIN_HEADER", TPID::require_bin_header, UseInitialValue},
 
         // wave extraction optional parameter
         {"EXTRACTION_VAR_ID", BHLOC::EXTRACTION_VAR_ID, UseInitialValue},
@@ -1385,6 +1386,7 @@ void writeParamTOMLFile(const char* fName, MPI_Comm comm) {
             {"TPID_FILEPREFIX", TPID::FILE_PREFIX},
             {"TPID_REPLACE_LAPSE_WITH_SQRT_CHI",
              TPID::replace_lapse_with_sqrt_chi},
+            {"TPID_REQUIRE_BIN_HEADER", TPID::require_bin_header},
             {"EXTRACTION_VAR_ID", BHLOC::EXTRACTION_VAR_ID},
             {"EXTRACTION_TOL", BHLOC::EXTRACTION_TOL},
             {"DENDRO_LOG_FILE", bssn::DENDRO_LOG_FILE},
@@ -1546,6 +1548,9 @@ double adm_tol                    = 1.0e-10;
 double Newton_tol                 = 1.0e-10;
 std::string FILE_PREFIX           = "tpid";
 bool replace_lapse_with_sqrt_chi  = false;
+// Refuse TPID solver data without the parameter header instead of warning.
+// Owner: David. Remove when refusing such files becomes the default.
+bool require_bin_header           = false;
 }  // namespace TPID
 
 namespace BHLOC {

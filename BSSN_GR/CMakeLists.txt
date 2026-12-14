@@ -286,6 +286,8 @@ bssn_add_executable(bssnWAMRTest src/gr_wamr_test.cpp)
 bssn_add_executable(checkDerivs src/checkDerivatives.cpp)
 # reads a par file, writes the dump, reads it back; exits nonzero on fail
 bssn_add_executable(testParamDump src/testParamDump.cpp)
+# TPRestore checks the TPID solver data header; run by src/testTPBinHeader.sh
+bssn_add_executable(testTPBinHeader src/testTPBinHeader.cpp)
 # Strong/weak scaling benchmark: a few RK steps, no remesh, no IO; emits the
 # per-step profiling JSONL. Same flag system as bssnSolver, so each compile-flag
 # combo's binary mirrors the solver.

@@ -59,7 +59,8 @@ int main(int argc, char** argv) {
         Entry<Inds>("BSSN_TERMINAL_OUTPUT_EVOL_INDICES",
                     bssn::BSSN_TERMINAL_OUTPUT_EVOL_INDICES, Inds{0, 7}),
         Entry<Inds>("BSSN_TERMINAL_OUTPUT_CONST_INDICES",
-                    bssn::BSSN_TERMINAL_OUTPUT_CONST_INDICES, Inds{1})
+                    bssn::BSSN_TERMINAL_OUTPUT_CONST_INDICES, Inds{1}),
+        Entry<bool>("TPID_REQUIRE_BIN_HEADER", TPID::require_bin_header, true)
 #ifdef DENDRO_USE_NEW_DERIVS
             ,
         Entry<Str>("BSSN_DERIVTYPE_FIRST", bssn::BSSN_DERIVTYPE_FIRST, "JTT6"),
