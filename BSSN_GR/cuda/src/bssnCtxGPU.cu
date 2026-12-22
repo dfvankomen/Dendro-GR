@@ -628,7 +628,21 @@ int BSSNCtxGPU::write_checkpt() {
     // slot 3 is written ALONGSIDE the normal slot, not instead of it
     if (mergeGlobal[0] && !bssn::BSSN_MERGED_CHKPT_WRITTEN) {
         bssn::BSSN_MERGED_CHKPT_WRITTEN = true;
-        write_checkpt_to_slot(3);
+        int snapshot = write_checkpt_to_slot(3);
+
+        // a failed write unlatches every rank, so the next checkpoint retries.
+        // FIXME: a failed AEH file still latches; its status is dropped
+        int snapshotGlobal = 0;
+        par::Mpi_Allreduce(&snapshot, &snapshotGlobal, 1, MPI_MAX,
+                           m_uiMesh->getMPICommunicator());
+        bssn::BSSN_MERGED_CHKPT_WRITTEN = (snapshotGlobal == 0);
+        if (snapshotGlobal && !m_uiMesh->getMPIRank())
+            std::cout << RED
+                      << "[BSSNCtx] the post-merger checkpoint (slot 3) failed "
+                         "to write at step "
+                      << m_uiTinfo._m_uiStep
+                      << "; the next checkpoint will try again" << NRM
+                      << std::endl;
     }
 
     int ret       = write_checkpt_to_slot(cpIndex);
