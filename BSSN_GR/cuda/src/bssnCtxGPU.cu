@@ -1428,12 +1428,14 @@ void BSSNCtxGPU::evolve_bh_loc() {
     // early exit if we're at time step zero!
     if (m_bBHEvolved) return;
 
-    // step zero doesn't move the BHs, it only seeds the velocity and history
+    // step zero doesn't move the BHs, it only seeds the velocity and history.
+    // Same without history: nothing says when the locations were last moved.
     // this->compute_constraint_variables();
 
     // compute how long it's been since the last time we calculatd it, thanks to
     // storing history!
-    const double dt = this->m_uiTinfo._m_uiStep == 0
+    const double dt = this->m_uiTinfo._m_uiStep == 0 ||
+                              m_bhHistory->times().empty()
                           ? 0.0
                           : m_uiTinfo._m_uiT - m_bhHistory->times().back();
     DVec sIn        = this->get_evolution_vars_cpu();

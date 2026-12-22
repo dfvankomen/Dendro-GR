@@ -15,10 +15,16 @@
 #include <vector>
 
 #include "bssnChkptSchema.h"
-#include "bssnCtx.h"
 #include "meshUtils.h"
 #include "octUtils.h"
 #include "parameters.h"
+#ifdef TEST_GPU_CTX
+#include "bssnCtxGPU.cuh"
+using Ctx = bssn::BSSNCtxGPU;
+#else
+#include "bssnCtx.h"
+using Ctx = bssn::BSSNCtx;
+#endif
 
 namespace {
 
@@ -47,17 +53,26 @@ ot::Mesh* newMesh() {
     return mesh;
 }
 
-void withCtx(const std::function<void(bssn::BSSNCtx&)>& f) {
-    auto* ctx = new bssn::BSSNCtx(newMesh());
+// a checkpoint is written from the host copy
+auto& hostVars(Ctx& ctx) {
+#ifdef TEST_GPU_CTX
+    return ctx.get_evolution_vars_cpu();
+#else
+    return ctx.get_evolution_vars();
+#endif
+}
+
+void withCtx(const std::function<void(Ctx&)>& f) {
+    auto* ctx = new Ctx(newMesh());
     f(*ctx);
     ot::Mesh* mesh = ctx->get_mesh();  // a restore replaces the mesh
     delete ctx;
     delete mesh;
 }
 
-void writeCheckpoint(bssn::BSSNCtx& ctx) {
+void writeCheckpoint(Ctx& ctx) {
     DendroScalar* evar[bssn::BSSN_NUM_VARS];
-    ctx.get_evolution_vars().to_2d(evar);
+    hostVars(ctx).to_2d(evar);
     const size_t dof = ctx.get_mesh()->getDegOfFreedom();
     for (int d = 0; d < 3; d++)
         std::fill_n(evar[bssn::VAR::U_BETA0 + d], dof, BETA[d]);
@@ -84,7 +99,7 @@ void editCheckpoint(const std::function<void(json&)>& edit) {
 }
 
 // the punctures must have moved for `elapsed` since the checkpoint
-void checkMoved(const bssn::BSSNCtx& ctx, double elapsed, const char* what) {
+void checkMoved(const Ctx& ctx, double elapsed, const char* what) {
     const Point now[2] = {ctx.get_bh0_loc(), ctx.get_bh1_loc()};
     double err         = 0.0;
     for (int bh = 0; bh < 2; bh++) {
@@ -105,7 +120,7 @@ void checkMoved(const bssn::BSSNCtx& ctx, double elapsed, const char* what) {
 
 // `age` is how far the checkpointed positions lag the checkpointed time
 void checkRestore(double age, const char* what) {
-    withCtx([&](bssn::BSSNCtx& ctx) {
+    withCtx([&](Ctx& ctx) {
         if (ctx.restore_checkpt() != 0) {
             std::cout << "FAIL " << what << ": not restored" << std::endl;
             failures++;
