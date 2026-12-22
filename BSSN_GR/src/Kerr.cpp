@@ -14,27 +14,18 @@ double rbar_sqr        = cyl_rho_bar_sqr + zz * zz;
 double cos_theta;
 double sin_theta;
 
-if (fabs(xbar) > 1.0e-4 || fabs(ybar) > 1.0e-4)  // not on axis
+if (rbar_sqr > 0.0)  // off the origin, the z-axis included
 {
     cyl_rho_bar = sqrt(cyl_rho_bar_sqr);
     rbar        = sqrt(rbar_sqr);
     cos_theta   = zbar / rbar;
     sin_theta   = cyl_rho_bar / rbar;
-} else  // on axis
+} else  // at the origin
 {
     cyl_rho_bar = 1.0e-10;
-
-    if (fabs(zbar) > 1.0e-4)  // on axis but not at the origin
-    {
-        rbar      = sqrt(rbar_sqr);
-        cos_theta = zbar / rbar;
-        sin_theta = 0.0;  // cyl_rho_bar / rbar ;
-    } else                // at the origin
-    {
-        rbar      = 1.0e-10;
-        cos_theta = 0.0;
-        sin_theta = 0.0;
-    }
+    rbar        = 1.0e-10;
+    cos_theta   = 0.0;
+    sin_theta   = 0.0;
 }
 
 double r_boylin;
@@ -55,6 +46,14 @@ beta_phi_up       = -a_spin * 2 * mass * f_0 * pow(rbar, 3) / Sigma_bar;
 
 r_boylin          = f_0 / rbar;
 
+// Delta_bar is a square that cancels to zero at the throat; it can round
+// negative
+if (Delta_bar < 0.0) Delta_bar = 0.0;
+// At and Gt continue smoothly through the throat with the signed root, negative
+// inside it
+const double Delta_bar_root = copysign(
+    sqrt(Delta_bar), rbar * rbar - 0.25 * (mass * mass - a_spin * a_spin));
+
 var[VAR::U_ALPHA] = sqrt(Delta_bar * rho_bar_sqr / Sigma_bar);
 var[VAR::U_CHI]   = pow(rbar, 4) / pow(Sigma_bar * rho_bar_sqr, 1.0 / 3.0);
 // var[VAR::U_CHI] = pow(rbar/(rbar+0.5*mass), 4);
@@ -71,7 +70,7 @@ var[VAR::U_BETA2] = 0.0;                  // shift_z
 var[VAR::U_GT0] =
     pow(a_spin, 2) * xbar * rho_bar_sqr * pow(CC, -4.0 / 3.0) / 3.0 /
     pow(Sigma_bar, 2) *
-    (2 * pow(sin_theta, 2) * sqrt(Delta_bar) *
+    (2 * pow(sin_theta, 2) * Delta_bar_root *
          (rho_bar_sqr * (f_0 - mass * rbar) +
           2 * f_0 * rbar * (2 * mass * f_0)) +
      2 * pow(cos_theta, 2) * (rho_bar_sqr * Delta_bar - 2 * Sigma_bar) -
@@ -80,7 +79,7 @@ var[VAR::U_GT0] =
 var[VAR::U_GT1] =
     pow(a_spin, 2) * ybar * rho_bar_sqr * pow(CC, -4.0 / 3.0) / 3.0 /
     pow(Sigma_bar, 2) *
-    (2 * pow(sin_theta, 2) * sqrt(Delta_bar) *
+    (2 * pow(sin_theta, 2) * Delta_bar_root *
          (rho_bar_sqr * (f_0 - mass * rbar) +
           2 * f_0 * rbar * (2 * mass * f_0)) +
      2 * pow(cos_theta, 2) * (rho_bar_sqr * Delta_bar - 2 * Sigma_bar) -
@@ -88,8 +87,8 @@ var[VAR::U_GT1] =
 
 var[VAR::U_GT2] = 2 * pow(a_spin, 2) * zbar * pow(sin_theta, 2) * rho_bar_sqr *
                   pow(CC, -4.0 / 3.0) / 3.0 / pow(Sigma_bar, 2) *
-                  (sqrt(Delta_bar) * (rho_bar_sqr * (f_0 - mass * rbar) +
-                                      2 * f_0 * rbar * (2 * mass * f_0)) -
+                  (Delta_bar_root * (rho_bar_sqr * (f_0 - mass * rbar) +
+                                     2 * f_0 * rbar * (2 * mass * f_0)) -
                    (rho_bar_sqr * Delta_bar - 2 * Sigma_bar));
 
 var[VAR::U_B0] = 0.0;  // gaugeB0
@@ -126,7 +125,7 @@ var[VAR::U_SYMAT0] =
     (mass * rho_bar_sqr * (pow(f_0, 2) + pow(a_spin * rbar, 2)) -
      f_0 * (2 * mass * f_0) *
          (rho_bar_sqr + pow(f_0, 2) + pow(a_spin * rbar, 2)) +
-     pow(a_spin * zbar, 2) * sqrt(Delta_bar) * 2 * mass * f_0);
+     pow(a_spin * zbar, 2) * Delta_bar_root * 2 * mass * f_0);
 
 var[VAR::U_SYMAT1] =
     -a_spin * (xbar * xbar - ybar * ybar) * rbar / rho_bar_sqr /
@@ -134,7 +133,7 @@ var[VAR::U_SYMAT1] =
     (mass * rho_bar_sqr * (pow(f_0, 2) + pow(a_spin * rbar, 2)) -
      f_0 * (2 * mass * f_0) *
          (rho_bar_sqr + pow(f_0, 2) + pow(a_spin * rbar, 2)) +
-     pow(a_spin * zbar, 2) * sqrt(Delta_bar) * 2 * mass * f_0);
+     pow(a_spin * zbar, 2) * Delta_bar_root * 2 * mass * f_0);
 
 var[VAR::U_SYMAT2] =
     a_spin * ybar * zbar * rbar / rho_bar_sqr /
@@ -142,7 +141,7 @@ var[VAR::U_SYMAT2] =
     (mass * rho_bar_sqr * (pow(f_0, 2) + pow(a_spin * rbar, 2)) -
      f_0 * (2 * mass * f_0) *
          (rho_bar_sqr + pow(f_0, 2) + pow(a_spin * rbar, 2)) -
-     pow(a_spin, 2) * (xbar * xbar + ybar * ybar) * sqrt(Delta_bar) * 2 * mass *
+     pow(a_spin, 2) * (xbar * xbar + ybar * ybar) * Delta_bar_root * 2 * mass *
          f_0);
 
 var[VAR::U_SYMAT3] = -var[VAR::U_SYMAT0];
@@ -153,7 +152,7 @@ var[VAR::U_SYMAT4] =
     (mass * rho_bar_sqr * (pow(f_0, 2) + pow(a_spin * rbar, 2)) -
      f_0 * (2 * mass * f_0) *
          (rho_bar_sqr + pow(f_0, 2) + pow(a_spin * rbar, 2)) -
-     pow(a_spin, 2) * (xbar * xbar + ybar * ybar) * sqrt(Delta_bar) * 2 * mass *
+     pow(a_spin, 2) * (xbar * xbar + ybar * ybar) * Delta_bar_root * 2 * mass *
          f_0);
 
 var[VAR::U_SYMAT5] = 0.0;
