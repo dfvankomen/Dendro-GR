@@ -1,7 +1,8 @@
 /**
  * @brief The BSSN right-hand side of flat space is zero, on interior blocks and
- * at every outer wall.
- * Oracle: Minkowski is a fixed point.
+ * at every outer wall, and the constraint damping does not depend on which axis
+ * is the coarse one.
+ * Oracles: Minkowski is a fixed point; swapping x and y swaps the result.
  */
 #include <mpi.h>
 
@@ -82,6 +83,46 @@ struct Block {
     }
 };
 
+// largest difference between chi's right-hand side on a block twice as coarse
+// in x and on the same block with x and y swapped
+double axisSwapError() {
+    BSSN_CAHD_C              = 0.06;
+    BSSN_RK45_TIME_STEP_SIZE = 0.025;
+    Block coarse_x(0.2, 0.1, 0.1), coarse_y(0.1, 0.2, 0.1);
+    const unsigned int n = coarse_x.n;
+    auto at              = [n](unsigned int i, unsigned int j, unsigned int k) {
+        return i + n * (j + n * k);
+    };
+    for (unsigned int k = 0; k < n; k++)
+        for (unsigned int j = 0; j < n; j++)
+            for (unsigned int i = 0; i < n; i++) {
+                const double chi = 1 + 0.1 * std::sin(0.2 * i) *
+                                           std::cos(0.25 * j) *
+                                           std::cos(0.1 * k);
+                coarse_x.data[U_CHI * coarse_x.size + at(i, j, k)] = chi;
+                coarse_y.data[U_CHI * coarse_y.size + at(j, i, k)] = chi;
+            }
+    coarse_x.rhs(0);
+    coarse_y.rhs(0);
+    BSSN_CAHD_C           = 0;
+
+    const unsigned int PW = BSSN_PADDING_WIDTH;
+    double worst = 0, size = 0;
+    for (unsigned int k = PW; k < n - PW; k++)
+        for (unsigned int j = PW; j < n - PW; j++)
+            for (unsigned int i = PW; i < n - PW; i++) {
+                const double a =
+                    coarse_x.out[U_CHI * coarse_x.size + at(i, j, k)];
+                const double b =
+                    coarse_y.out[U_CHI * coarse_y.size + at(j, i, k)];
+                worst = std::isnan(a - b) ? HUGE_VAL
+                                          : std::max(worst, std::fabs(a - b));
+                size  = std::max(size, std::fabs(a));
+            }
+    printf("     damped chi right-hand side is at most %.2e\n", size);
+    return size > 1e-3 ? worst : HUGE_VAL;  // the damping must act
+}
+
 void setUpDerivatives() {
     static std::vector<double> workspace;
     const unsigned int n        = 2 * BSSN_ELE_ORDER + 1;
@@ -114,6 +155,8 @@ int main(int argc, char** argv) {
         snprintf(what, sizeof what, "flat space, wall %u", d);
         check(what, flat.largest(), tol);
     }
+
+    check("constraint damping, axes swapped", axisSwapError(), tol);
 
     printf("%d checks, %d failed\n", checks, failures);
     MPI_Finalize();
