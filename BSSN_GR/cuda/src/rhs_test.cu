@@ -172,15 +172,20 @@ int main(int argc, char** argv) {
     // cudaFuncAttributeMaxDynamicSharedMemorySize, maxbytes);
     // cudaFuncSetCacheConfig(&device::eval_rhs3<3,blk_sz_1d, blk_sz_1d>,
     // cudaFuncCachePreferEqual);
+    device::SSLCAHDParams ssl_cahd;
+#ifdef BSSN_ENABLE_SSL_HD
+    ssl_cahd = {bssn::BSSN_SSL_H, bssn::BSSN_SSL_SIGMA, 0.0, bssn::BSSN_CAHD_C,
+                bssn::BSSN_RK45_TIME_STEP_SIZE};
+#endif
     device::bssnrhs3<3, blk_sz_1d, blk_sz_1d, blk_batch_size, nstreams>(
-        dptr_Fu, dptr_u, dptr_blk, blk.size(), szp_dof, ko_sigma);
+        dptr_Fu, dptr_u, dptr_blk, blk.size(), szp_dof, ko_sigma, ssl_cahd);
     cudaDeviceSynchronize();
     GPUDevice::check_last_error();
 
     for (unsigned int i = 0; i < nReps; i++) {
         t_gpu.start();
         device::bssnrhs3<3, blk_sz_1d, blk_sz_1d, blk_batch_size, nstreams>(
-            dptr_Fu, dptr_u, dptr_blk, blk.size(), szp_dof, ko_sigma);
+            dptr_Fu, dptr_u, dptr_blk, blk.size(), szp_dof, ko_sigma, ssl_cahd);
         cudaDeviceSynchronize();
         t_gpu.stop();
     }

@@ -60,6 +60,10 @@ __syncthreads();
                                                       beta2[pp] * grad_2_alpha);
     // Dendro: reduced ops: 9
     // Dendro: }}}
+    // NOTE: added by hand; keep this and the CAHD include when regenerating
+    if (h_ssl != 0.0) {
+#include "bssneqs_ssl.cpp"
+    }
     if (blk->m_bflag != 0) {
         radiative_bc_pt<pw, nx>(&a_rhs[gidx], alpha[gidx], grad_0_alpha,
                                 grad_1_alpha, grad_2_alpha, 1.0, 1.0, blk);
@@ -3185,6 +3189,10 @@ __syncthreads();
             DENDRO_0;
         // Dendro: reduced ops: 263
         // Dendro: }}}
+    }
+    // the wall condition replaces the whole chi RHS, damping included
+    if (BSSN_CAHD_C != 0.0 && !is_wall_point<pw>(blk)) {
+#include "bssneqs_cahd.cpp"
     }
     // Dendro: {{{
     // Dendro: original ops: 750

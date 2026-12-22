@@ -1217,10 +1217,15 @@ int BSSNCtxGPU::rhs(DVec* in, DVec* out, unsigned int sz, DendroScalar time) {
     // DEVICE_RHS_BATCHED_GRAIN_SZ,DEVICE_RHS_NSTREAMS>
     // (m_dptr_uz_o.get_vec_ptr(),m_dptr_uz_i.get_vec_ptr(),m_mesh_cpu.m_blk_list,
     // nblocks, m_dptr_deriv_evars, unzip_sz, KO_DISS_SIGMA);
+    device::SSLCAHDParams ssl_cahd;
+#ifdef BSSN_ENABLE_SSL_HD
+    ssl_cahd = {BSSN_SSL_H, BSSN_SSL_SIGMA, time, BSSN_CAHD_C,
+                BSSN_RK45_TIME_STEP_SIZE};
+#endif
     device::bssnrhs3<3, pen_sz, pen_sz, DEVICE_RHS_BATCHED_GRAIN_SZ,
                      DEVICE_RHS_NSTREAMS>(
         m_dptr_uz_o.get_vec_ptr(), m_dptr_uz_i.get_vec_ptr(),
-        m_mesh_cpu.m_blk_list, nblocks, unzip_sz, KO_DISS_SIGMA);
+        m_mesh_cpu.m_blk_list, nblocks, unzip_sz, KO_DISS_SIGMA, ssl_cahd);
 #ifdef __PROFILE_CTX__
     GPUDevice::device_synchronize();
     m_uiCtxpt[ts::CTXPROFILE::RHS].stop();
