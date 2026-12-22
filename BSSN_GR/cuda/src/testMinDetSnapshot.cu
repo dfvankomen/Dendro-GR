@@ -120,6 +120,14 @@ int main(int argc, char** argv) {
     write();
     check(std::nan(""), "written again without a new copy");
 
+    // the second copy finds an empty window, the first one still counts
+    setFields(*ctx);
+    ctx->post_timestep(ctx->get_evolution_vars());
+    issue();
+    issue();
+    write();
+    check(DET, "copied twice before the write");
+
     cudaStreamDestroy(s_gw);
     bssn::deallocate_bssn_deriv_workspace();
     delete ctx;
@@ -130,7 +138,7 @@ int main(int argc, char** argv) {
             if (f.path().filename().string().rfind(PREFIX + "_", 0) == 0)
                 std::filesystem::remove(f.path());
         std::cout << (failures ? "FAILED" : "PASS")
-                  << " testMinDetSnapshot: 3 writes, " << failures << " wrong"
+                  << " testMinDetSnapshot: 4 writes, " << failures << " wrong"
                   << std::endl;
     }
     MPI_Bcast(&failures, 1, MPI_INT, 0, MPI_COMM_WORLD);
