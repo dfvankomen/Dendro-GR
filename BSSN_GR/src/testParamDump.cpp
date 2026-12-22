@@ -7,6 +7,7 @@
 #include <mpi.h>
 
 #include <cstdio>
+#include <cstring>
 #include <iostream>
 #include <string>
 #include <tuple>
@@ -95,6 +96,8 @@ int main(int argc, char** argv) {
 #endif
     );
 
+    const std::string log = bssn::DENDRO_LOG_FILE;
+
     const char* dump = "testParamDump.toml";
     bssn::writeParamTOMLFile(dump, MPI_COMM_WORLD);
 
@@ -103,10 +106,13 @@ int main(int argc, char** argv) {
     std::apply([](const auto&... e) { (e.check(), ...); }, entries);
     std::remove(dump);
 
-    // the reader stamps the name once; a dump must not carry that stamp back
-    const std::string& log = bssn::DENDRO_LOG_FILE;
-    if (log.find(".log") != log.rfind(".log")) {
-        std::cout << "FAIL DENDRO_LOG_FILE read back as " << log << std::endl;
+    // the reader stamps the name each time, so only the stamps may differ
+    const std::string& logBack = bssn::DENDRO_LOG_FILE;
+    const size_t nameLen = log.size() - std::strlen("_YYYY-MM-DD_HH-MM-SS.log");
+    if (logBack.size() != log.size() ||
+        logBack.compare(0, nameLen, log, 0, nameLen)) {
+        std::cout << "FAIL DENDRO_LOG_FILE " << log << " read back as "
+                  << logBack << std::endl;
         failures++;
     }
 
