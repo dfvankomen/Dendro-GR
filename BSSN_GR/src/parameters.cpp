@@ -252,6 +252,8 @@ std::string BSSN_HYBRID_RHS_SCHEDULE            = "";
 ////    log file parameters    /////////////////////////////////////////
 // dendro log file output filename base
 std::string DENDRO_LOG_FILE                     = "logfile";
+// DENDRO_LOG_FILE before the time stamp, which is what a dump must carry
+static std::string log_file_par_name            = DENDRO_LOG_FILE;
 
 // logging levels:
 //  0 - trace (all steps)
@@ -696,6 +698,7 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
     std::stringstream ss;
     ss << std::put_time(std::localtime(&in_time_t), "%Y-%m-%d_%H-%M-%S");
     const std::string timestamp = ss.str();
+    log_file_par_name     = bssn::DENDRO_LOG_FILE;
     bssn::DENDRO_LOG_FILE = bssn::DENDRO_LOG_FILE + "_" + timestamp + ".log";
 
     // any optionals requiring other optionals need to be processed here
@@ -1387,7 +1390,7 @@ void writeParamTOMLFile(const char* fName, MPI_Comm comm) {
              TPID::replace_lapse_with_sqrt_chi},
             {"EXTRACTION_VAR_ID", BHLOC::EXTRACTION_VAR_ID},
             {"EXTRACTION_TOL", BHLOC::EXTRACTION_TOL},
-            {"DENDRO_LOG_FILE", bssn::DENDRO_LOG_FILE},
+            {"DENDRO_LOG_FILE", log_file_par_name},
             {"DENDRO_LOG_CONSOLE_LEVEL", bssn::DENDRO_LOG_CONSOLE_LEVEL},
             {"DENDRO_LOG_FILE_LEVEL", bssn::DENDRO_LOG_FILE_LEVEL},
             {"DENDRO_LOG_FORCE_FILE_FLUSH", bssn::DENDRO_LOG_FORCE_FILE_FLUSH},
