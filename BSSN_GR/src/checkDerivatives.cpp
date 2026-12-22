@@ -3,14 +3,17 @@
 /**
  *@author Milinda Fernando
  *School of Computing, University of Utah
- *@brief check all teh bssn derivs for user specified function.
+ *@brief check all the bssn derivs for user specified function. Exits nonzero
+ * if an error exceeds the optional max_error.
  */
 //
 
 #ifndef SFCSORTBENCH_CHECKDERIVATIVES_H
 #define SFCSORTBENCH_CHECKDERIVATIVES_H
 
+#include <cmath>
 #include <functional>
+#include <memory>
 
 #include "TreeNode.h"
 #include "derivs.h"
@@ -46,18 +49,21 @@ int main(int argc, char** argv) {
     MPI_Comm_rank(comm, &rank);
     MPI_Comm_size(comm, &npes);
 
-    if (argc < 4) {
+    if (argc < 5) {
         if (!rank)
             std::cout << "Usage: " << argv[0]
-                      << " maxDepth wavelet_tol partition_tol eleOrder"
+                      << " maxDepth wavelet_tol partition_tol eleOrder [max_error, relative "
+                         "to each derivative's largest value]"
                       << std::endl;
-        return 0;
+        MPI_Finalize();
+        return 1;
     }
 
     m_uiMaxDepth         = atoi(argv[1]);
     double wavelet_tol   = atof(argv[2]);
     double partition_tol = atof(argv[3]);
     unsigned int eOrder  = atoi(argv[4]);
+    double max_error     = argc > 5 ? atof(argv[5]) : HUGE_VAL;
 
     if (!rank) {
         std::cout << YLW << "maxDepth: " << m_uiMaxDepth << NRM << std::endl;
@@ -259,7 +265,8 @@ int main(int argc, char** argv) {
     par::Mpi_Reduce(&localSz, &globalSz, 1, MPI_SUM, 0, comm);
     if (!rank) std::cout << "Num balance octs: " << globalSz << std::endl;
 
-    ot::Mesh pMesh(grid, 1, eOrder, comm);
+    auto meshOwner  = std::make_unique<ot::Mesh>(grid, 1, eOrder, comm);
+    ot::Mesh& pMesh = *meshOwner;
 
     localSz = pMesh.getNumLocalMeshNodes();
     par::Mpi_Reduce(&localSz, &globalSz, 1, MPI_SUM, 0, comm);
@@ -376,6 +383,7 @@ int main(int argc, char** argv) {
     }
 
     double norm_inf[NUM_VARS];
+    int failed = 0;
 
     if (pMesh.isActive())
         for (unsigned int i = 0; i < NUM_VARS; i++) {
@@ -389,6 +397,14 @@ int main(int argc, char** argv) {
             if (!rank) {
                 std::cout << "var: " << i << " l_inf: " << norm_inf[i]
                           << std::endl;
+                // every derivative order of fx brings a factor 2 pi
+                const int order    = i == FX ? 0 : (i < DxDx_FX ? 1 : 2);
+                const double error = norm_inf[i] / std::pow(2 * M_PI, order);
+                if (!(error <= max_error)) {
+                    std::cout << "FAIL var: " << i << " relative error "
+                              << error << " above " << max_error << std::endl;
+                    failed = 1;
+                }
             }
 
             for (unsigned int node = pMesh.getNodeLocalBegin();
@@ -425,8 +441,10 @@ int main(int argc, char** argv) {
     delete[] varDiff;
     delete[] unzipVarSFx;
 
+    MPI_Bcast(&failed, 1, MPI_INT, 0, comm);
+    meshOwner.reset();  // frees communicators, so before MPI_Finalize
     MPI_Finalize();
-    return 0;
+    return failed;
 }
 
 #endif  // SFCSORTBENCH_CHECKDERIVATIVES_H
