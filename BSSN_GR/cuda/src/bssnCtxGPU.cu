@@ -176,6 +176,14 @@ int BSSNCtxGPU::device_to_host_async(cudaStream_t s) {
     DVec& m_evar      = m_var[VL::CPU_EV];
     DVec& m_dptr_evar = m_var[VL::GPU_EV];
 
+    // the write comes after later steps have added to the accumulator, so
+    // close its window here
+    const double noMinDet = std::numeric_limits<double>::max();
+    GPUDevice::device_to_host<double>(&m_dMinDetGtCopied, m_dptr_min_det, 1);
+    GPUDevice::host_to_device<double>(&noMinDet, m_dptr_min_det, 1);
+    m_dMinDetGtCopied = std::min(m_dMinDetGtCopied, m_dMinDetGt);
+    m_dMinDetGt       = noMinDet;
+
     GPUDevice::device_to_host_async<DEVICE_REAL, cudaStream_t>(
         m_evar.get_vec_ptr(), m_dptr_evar.get_vec_ptr(), m_evar.get_size(), s);
 
@@ -517,17 +525,14 @@ int BSSNCtxGPU::write_vtu(bool extract) {
     m_uiMesh->readFromGhostEnd(m_cvar.get_vec_ptr(), m_cvar.get_dof());
 
     if (extract) {
-        // pre-enforcement min since the last write; NaN if nothing was
+        // pre-enforcement min between the last two copies; NaN if nothing was
         // enforced
         const double noMinDet = std::numeric_limits<double>::max();
-        double devMinDet      = noMinDet;
-        GPUDevice::device_to_host<double>(&devMinDet, m_dptr_min_det, 1);
-        GPUDevice::host_to_device<double>(&noMinDet, m_dptr_min_det, 1);
-        const double locMinDet = std::min(m_dMinDetGt, devMinDet);
-        m_dMinDetGt            = noMinDet;
-        double minDetGt        = noMinDet;
-        MPI_Allreduce(&locMinDet, &minDetGt, 1, MPI_DOUBLE, MPI_MIN,
+        double minDetGt       = noMinDet;
+        MPI_Allreduce(&m_dMinDetGtCopied, &minDetGt, 1, MPI_DOUBLE, MPI_MIN,
                       m_uiMesh->getMPICommunicator());
+        // a rank idle at the next copy must not report this one again
+        m_dMinDetGtCopied = noMinDet;
         if (minDetGt == noMinDet)
             minDetGt = std::numeric_limits<double>::quiet_NaN();
 

@@ -90,6 +90,8 @@ class BSSNCtxGPU : public ts::Ctx<BSSNCtxGPU, DendroScalar, unsigned int> {
     // host side (initial data) and device side (every RK stage)
     double m_dMinDetGt          = std::numeric_limits<double>::max();
     double* m_dptr_min_det      = nullptr;
+    // the same min for the state in the last device_to_host_async()
+    double m_dMinDetGtCopied    = std::numeric_limits<double>::max();
     bool m_bBHEvolved           = false;
 
    public:
@@ -167,7 +169,8 @@ class BSSNCtxGPU : public ts::Ctx<BSSNCtxGPU, DendroScalar, unsigned int> {
     /**@brief: function execute after each step*/
     bool is_remesh();
 
-    /**@brief: write to vtu; extract also writes constraints, psi4, BH coords*/
+    /**@brief: write to vtu; extract also writes constraints, psi4, BH coords
+     * of the state copied by the last device_to_host_async() */
     int write_vtu(bool extract = true);
 
     /**@brief run the BHaHAHA apparent-horizon solver. Host-side, on the CPU
