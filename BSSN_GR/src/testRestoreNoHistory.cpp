@@ -1,9 +1,7 @@
-/**
- * @brief A restored run tracks the punctures as if it had never stopped, also
+/** @brief A restored run tracks the punctures as if it had never stopped, also
  * from a checkpoint without BH history or with an older history format.
  * Oracles: in a uniform shift beta the punctures move by -beta * dt, and a run
- * that never stopped. Catches motion lost between restore and first tracking.
- */
+ * that never stopped. Catches lost motion and wrong or repeated history. */
 #include <mpi.h>
 
 #include <algorithm>
@@ -146,6 +144,27 @@ void checkMoved(const Ctx& ctx, double elapsed, const char* what) {
     checkAt(ctx, want, what);
 }
 
+// one entry per time, each body on its own line; it was at START at time `t0`
+void checkHistory(const Ctx& ctx, double t0, const char* what) {
+    const auto& times = ctx.get_bh_history().times();
+    const auto& track = ctx.get_bh_history().body_locations();
+    bool ok           = !times.empty();
+    for (size_t n = 0; n < times.size(); n++) {
+        if (n > 0) ok = ok && times[n] > times[n - 1];
+        for (int bh = 0; bh < 2; bh++) {
+            const Point want(START[bh].x() - BETA[0] * (times[n] - t0),
+                             START[bh].y() - BETA[1] * (times[n] - t0),
+                             START[bh].z() - BETA[2] * (times[n] - t0));
+            ok = ok && (Point(track[bh][n]) - want).abs() < 1e-12;
+        }
+    }
+    int bad = !ok;
+    MPI_Allreduce(MPI_IN_PLACE, &bad, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    if (!bad) return;
+    if (!rank) std::cout << "FAIL " << what << ": wrong history" << std::endl;
+    failures++;
+}
+
 bool restore(Ctx& ctx, const char* what) {
     if (ctx.restore_checkpt() == 0) return true;
     std::cout << "FAIL " << what << ": not restored" << std::endl;
@@ -168,6 +187,11 @@ void checkRestore(double age, const char* what) {
         ctx.evolve_bh_loc();
         checkMoved(ctx, age, what);
 
+        // the GPU driver can take the copy of this step up an iteration later
+        ctx.prepare_for_next_iter();
+        ctx.evolve_bh_loc();
+        checkMoved(ctx, age, what);
+
         ctx.prepare_for_next_iter();
         ts::TSInfo ts = ctx.get_ts_info();
         ts._m_uiStep += 1;
@@ -175,6 +199,7 @@ void checkRestore(double age, const char* what) {
         ctx.set_ts_info(ts);
         ctx.evolve_bh_loc();
         checkMoved(ctx, age + DT, what);
+        checkHistory(ctx, T - age, what);
     });
 }
 

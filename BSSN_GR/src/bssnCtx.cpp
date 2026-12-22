@@ -1914,17 +1914,15 @@ int BSSNCtx::restore_checkpt() {
     set_appropriate_derivs(bssn::BSSN_PADDING_WIDTH);
 
 #ifdef BSSN_EXTRACT_BH_LOCATIONS
-    // Without history the BH locations are taken to be those at the restored
-    // time. Seeding the tracker here, not at the first tracking step, keeps the
+    // Seeding the tracker here, not at the first tracking step, keeps the
     // motion in between.
     if (m_bhHistory->times().empty()) {
         if (!rank)
             std::cout << YLW << "WARNING: " << NRM
-                      << "checkpoint has no BH history; tracking resumes from "
-                         "its BH locations at t = "
+                      << "checkpoint has no BH history; its BH locations are "
+                         "taken as those at t = "
                       << m_uiTinfo._m_uiT
-                      << ". They are older if the run tracked less often than "
-                         "it wrote checkpoints."
+                      << ", but some older versions saved those of another time."
                       << std::endl;
         this->evolve_bh_loc();
     }
@@ -2401,6 +2399,10 @@ void BSSNCtx::evolve_bh_loc() {
 #ifdef BSSN_EXTRACT_BH_LOCATIONS
     // early exit if we're at time step zero!
     if (m_bBHEvolved) return;
+    // a second entry at one time makes the relative velocity 0/0
+    if (!m_bhHistory->times().empty() &&
+        m_bhHistory->times().back() == m_uiTinfo._m_uiT)
+        return;
 
     // step zero doesn't move the BHs, it only seeds the velocity and history.
     // Same for the call that restore_checkpt() makes without history.
