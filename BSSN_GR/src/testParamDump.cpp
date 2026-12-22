@@ -1,11 +1,13 @@
 /**
  * @brief The parameter dump must read back to the values it was written from.
  * Oracle: the values set below, all different from the compiled defaults.
- * Catches a run parameter missing from writeParamTOMLFile.
+ * Catches a run parameter missing from writeParamTOMLFile, and a log file name
+ * that gains a second time stamp when the dump is read back.
  */
 #include <mpi.h>
 
 #include <cstdio>
+#include <cstring>
 #include <iostream>
 #include <string>
 #include <tuple>
@@ -94,6 +96,8 @@ int main(int argc, char** argv) {
 #endif
     );
 
+    const std::string log = bssn::DENDRO_LOG_FILE;
+
     const char* dump = "testParamDump.toml";
     bssn::writeParamTOMLFile(dump, MPI_COMM_WORLD);
 
@@ -102,8 +106,18 @@ int main(int argc, char** argv) {
     std::apply([](const auto&... e) { (e.check(), ...); }, entries);
     std::remove(dump);
 
+    // the reader stamps the name each time, so only the stamps may differ
+    const std::string& logBack = bssn::DENDRO_LOG_FILE;
+    const size_t nameLen = log.size() - std::strlen("_YYYY-MM-DD_HH-MM-SS.log");
+    if (logBack.size() != log.size() ||
+        logBack.compare(0, nameLen, log, 0, nameLen)) {
+        std::cout << "FAIL DENDRO_LOG_FILE " << log << " read back as "
+                  << logBack << std::endl;
+        failures++;
+    }
+
     std::cout << (failures ? "FAILED" : "PASS") << " testParamDump: "
-              << std::tuple_size<decltype(entries)>::value << " keys, "
+              << std::tuple_size<decltype(entries)>::value + 1 << " keys, "
               << failures << " lost" << std::endl;
     MPI_Finalize();
     return failures ? 1 : 0;
