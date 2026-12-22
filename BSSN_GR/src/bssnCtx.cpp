@@ -1274,7 +1274,21 @@ int BSSNCtx::write_checkpt() {
         dendro::logger::info(
             "BHs merged: writing the permanent post-merger checkpoint to slot "
             "3");
-        write_checkpt_to_slot(3);
+        int snapshot = write_checkpt_to_slot(3);
+
+        // a failed write loses the snapshot: unlatch on every rank, so that the
+        // next checkpoint tries again and this one records it as missing
+        int snapshotGlobal = 0;
+        par::Mpi_Allreduce(&snapshot, &snapshotGlobal, 1, MPI_MAX,
+                           m_uiMesh->getMPICommunicator());
+        bssn::BSSN_MERGED_CHKPT_WRITTEN = (snapshotGlobal == 0);
+        if (snapshotGlobal && !m_uiMesh->getMPIRank())
+            std::cout << RED
+                      << "[BSSNCtx] the post-merger checkpoint (slot 3) failed "
+                         "to write at step "
+                      << m_uiTinfo._m_uiStep
+                      << "; the next checkpoint will try again" << NRM
+                      << std::endl;
     }
 
     int ret       = write_checkpt_to_slot(cpIndex);
