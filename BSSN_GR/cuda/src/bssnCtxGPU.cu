@@ -177,11 +177,12 @@ int BSSNCtxGPU::device_to_host_async(cudaStream_t s) {
     DVec& m_dptr_evar = m_var[VL::GPU_EV];
 
     // the write comes after later steps have added to the accumulator, so
-    // close its window here
+    // close its window here; a copy not yet written keeps its minimum
     const double noMinDet = std::numeric_limits<double>::max();
-    GPUDevice::device_to_host<double>(&m_dMinDetGtCopied, m_dptr_min_det, 1);
+    double devMinDet      = noMinDet;
+    GPUDevice::device_to_host<double>(&devMinDet, m_dptr_min_det, 1);
     GPUDevice::host_to_device<double>(&noMinDet, m_dptr_min_det, 1);
-    m_dMinDetGtCopied = std::min(m_dMinDetGtCopied, m_dMinDetGt);
+    m_dMinDetGtCopied = std::min({m_dMinDetGtCopied, devMinDet, m_dMinDetGt});
     m_dMinDetGt       = noMinDet;
 
     GPUDevice::device_to_host_async<DEVICE_REAL, cudaStream_t>(
@@ -525,8 +526,8 @@ int BSSNCtxGPU::write_vtu(bool extract) {
     m_uiMesh->readFromGhostEnd(m_cvar.get_vec_ptr(), m_cvar.get_dof());
 
     if (extract) {
-        // pre-enforcement min between the last two copies; NaN if nothing was
-        // enforced
+        // pre-enforcement min from the last write to the last copy; NaN if
+        // nothing was enforced
         const double noMinDet = std::numeric_limits<double>::max();
         double minDetGt       = noMinDet;
         MPI_Allreduce(&m_dMinDetGtCopied, &minDetGt, 1, MPI_DOUBLE, MPI_MIN,
