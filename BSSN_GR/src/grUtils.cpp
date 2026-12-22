@@ -2673,6 +2673,50 @@ decode_bh_locs(const std::string& bh1_str, const std::string& bh2_str,
     return std::make_tuple(bh_locs, time_vector);
 }
 
+void restore_bh_history(dendro_bh::BHHistory* hist,
+                        const nlohmann::json& checkPoint) {
+    if (hist == nullptr) return;
+
+    // preferred: new combined BHHistory blob
+    if (checkPoint.contains("DENDRO_BSSN_BH_HISTORY")) {
+        hist->restore(checkPoint["DENDRO_BSSN_BH_HISTORY"].get<std::string>());
+        return;
+    }
+
+    // legacy base91 (decode_bh_locs) form
+    if (checkPoint.contains("DENDRO_BSSN_BH_LOC_T")) {
+        auto bh_decoded = decode_bh_locs(
+            checkPoint["DENDRO_BSSN_BH_LOC_B1"].get<std::string>(),
+            checkPoint["DENDRO_BSSN_BH_LOC_B2"].get<std::string>(),
+            checkPoint["DENDRO_BSSN_BH_LOC_T"].get<std::string>());
+        const auto& locs  = std::get<0>(bh_decoded);
+        const auto& times = std::get<1>(bh_decoded);
+        for (size_t i = 0; i < locs.size() && i < times.size(); ++i)
+            hist->append(locs[i].first, locs[i].second, times[i]);
+        return;
+    }
+
+    // oldest per-pair JSON array form
+    if (checkPoint.contains("DENDRO_BSSN_BH_LOC_TIMES") &&
+        checkPoint.contains("DENDRO_BSSN_BH_LOC_HISTORY")) {
+        auto times =
+            checkPoint["DENDRO_BSSN_BH_LOC_TIMES"].get<std::vector<double>>();
+        size_t i = 0;
+        for (const auto& pair_json :
+             checkPoint["DENDRO_BSSN_BH_LOC_HISTORY"]) {
+            Point bh1pt(pair_json["bh1"]["x"].get<double>(),
+                        pair_json["bh1"]["y"].get<double>(),
+                        pair_json["bh1"]["z"].get<double>());
+            Point bh2pt(pair_json["bh2"]["x"].get<double>(),
+                        pair_json["bh2"]["y"].get<double>(),
+                        pair_json["bh2"]["z"].get<double>());
+            if (i < times.size())
+                hist->append(bh1pt, bh2pt, times[i]);
+            ++i;
+        }
+    }
+}
+
 namespace {
 
 // FNV-1a 64. Chosen for being order-sensitive and trivially reproducible across

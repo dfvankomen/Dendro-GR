@@ -1418,52 +1418,6 @@ int BSSNCtx::write_checkpt_to_slot(unsigned int cpIndex) {
     return status;
 }
 
-// Restore the BH history tracker, preferring the new BHHistory blob and falling
-// back to the two legacy formats (replayed via append into the empty tracker).
-static void restore_bh_history_(dendro_bh::BHHistory* hist,
-                                const json& checkPoint) {
-    if (hist == nullptr) return;
-
-    // preferred: new combined BHHistory blob
-    if (checkPoint.contains("DENDRO_BSSN_BH_HISTORY")) {
-        hist->restore(checkPoint["DENDRO_BSSN_BH_HISTORY"].get<std::string>());
-        return;
-    }
-
-    // legacy base91 (decode_bh_locs) form
-    if (checkPoint.contains("DENDRO_BSSN_BH_LOC_T")) {
-        auto bh_decoded = decode_bh_locs(
-            checkPoint["DENDRO_BSSN_BH_LOC_B1"].get<std::string>(),
-            checkPoint["DENDRO_BSSN_BH_LOC_B2"].get<std::string>(),
-            checkPoint["DENDRO_BSSN_BH_LOC_T"].get<std::string>());
-        const auto& locs  = std::get<0>(bh_decoded);
-        const auto& times = std::get<1>(bh_decoded);
-        for (size_t i = 0; i < locs.size() && i < times.size(); ++i)
-            hist->append(locs[i].first, locs[i].second, times[i]);
-        return;
-    }
-
-    // oldest per-pair JSON array form
-    if (checkPoint.contains("DENDRO_BSSN_BH_LOC_TIMES") &&
-        checkPoint.contains("DENDRO_BSSN_BH_LOC_HISTORY")) {
-        auto times =
-            checkPoint["DENDRO_BSSN_BH_LOC_TIMES"].get<std::vector<double>>();
-        size_t i = 0;
-        for (const auto& pair_json :
-             checkPoint["DENDRO_BSSN_BH_LOC_HISTORY"]) {
-            Point bh1pt(pair_json["bh1"]["x"].get<double>(),
-                        pair_json["bh1"]["y"].get<double>(),
-                        pair_json["bh1"]["z"].get<double>());
-            Point bh2pt(pair_json["bh2"]["x"].get<double>(),
-                        pair_json["bh2"]["y"].get<double>(),
-                        pair_json["bh2"]["z"].get<double>());
-            if (i < times.size())
-                hist->append(bh1pt, bh2pt, times[i]);
-            ++i;
-        }
-    }
-}
-
 int BSSNCtx::restore_checkpt() {
     dendro::logger::info("Now attempting to restore a checkpoint");
     unsigned int numVars = 0;
@@ -1723,7 +1677,7 @@ int BSSNCtx::restore_checkpt() {
                 meta.hasMergedLatch ? meta.mergedChkptWritten : m_bIsBHMerged;
 
             // restore BH location/QoI history (new blob or legacy formats)
-            restore_bh_history_(m_bhHistory.get(), checkPoint);
+            restore_bh_history(m_bhHistory.get(), checkPoint);
 
             // no restoreStep[restoreFileIndex] write here -- dead, and it
             // overflowed the 2-element array for slot 3
@@ -1958,6 +1912,23 @@ int BSSNCtx::restore_checkpt() {
     bssn_setup_new_derivs(m_derivs_pool, m_uiMesh);
 #endif
     set_appropriate_derivs(bssn::BSSN_PADDING_WIDTH);
+
+#ifdef BSSN_EXTRACT_BH_LOCATIONS
+    // Without history the BH locations are taken to be those at the restored
+    // time. Seeding the tracker here, not at the first tracking step, keeps the
+    // motion in between.
+    if (m_bhHistory->times().empty()) {
+        if (!rank)
+            std::cout << YLW << "WARNING: " << NRM
+                      << "checkpoint has no BH history; tracking resumes from "
+                         "its BH locations at t = "
+                      << m_uiTinfo._m_uiT
+                      << ". They are older if the run tracked less often than "
+                         "it wrote checkpoints."
+                      << std::endl;
+        this->evolve_bh_loc();
+    }
+#endif
 
     return 0;
 }
@@ -2432,8 +2403,7 @@ void BSSNCtx::evolve_bh_loc() {
     if (m_bBHEvolved) return;
 
     // step zero doesn't move the BHs, it only seeds the velocity and history.
-    // Same without history: only writers that saved before the step omit it, so
-    // the restored locations do not lag the restored time.
+    // Same for the call that restore_checkpt() makes without history.
     // this->compute_constraint_variables();
 
     // compute how long it's been since the last time we calculatd it, thanks to

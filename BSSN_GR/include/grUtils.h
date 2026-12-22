@@ -12,6 +12,7 @@
 #include <iomanip>
 #include <limits>
 
+#include "bh_history.h"
 #include "block.h"
 #include "dendroProfileParams.h"
 #include "grDef.h"
@@ -310,6 +311,14 @@ std::tuple<std::string, std::string, std::string> encode_bh_locs(
 std::tuple<std::vector<std::pair<Point, Point>>, std::vector<double>>
 decode_bh_locs(const std::string& bh1_str, const std::string& bh2_str,
                const std::string& time_str);
+
+/**
+ * @brief Read the BH history from a checkpoint into an empty tracker: the
+ * BHHistory blob, or one of the two older formats. Leaves it empty if the
+ * checkpoint has none.
+ */
+void restore_bh_history(dendro_bh::BHHistory* hist,
+                        const nlohmann::json& checkPoint);
 
 /**
  * @brief Order-sensitive fingerprint of the mesh structure, one hash per
