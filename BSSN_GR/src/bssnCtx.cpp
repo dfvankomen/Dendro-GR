@@ -2446,8 +2446,9 @@ void BSSNCtx::evolve_bh_loc() {
     if (m_bBHEvolved) return;
 
     // step zero doesn't move the BHs, it only seeds the velocity and history.
-    // Same without history: only writers that saved before the step omit it, so
-    // the restored locations do not lag the restored time.
+    // Same without history: the file does not say when the locations were last
+    // moved. GPU writers e51e470e to 84c7820 (September 2026) can lag the
+    // restored time by up to one wave-output interval, and that offset stays.
     // this->compute_constraint_variables();
 
     // compute how long it's been since the last time we calculatd it, thanks to
