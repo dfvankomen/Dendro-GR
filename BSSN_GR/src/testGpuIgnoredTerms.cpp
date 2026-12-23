@@ -1,6 +1,7 @@
 /**
  * @brief The GPU driver warns about each enabled term its kernels lack.
- * Oracle: the keys set below, and the SSL and CAHD values in q1.par.toml.
+ * Oracle: the keys set below, and the SSL and CAHD values in q1.par.toml
+ * when BSSN_ENABLE_SSL_HD is off.
  * Catches a term that is dropped without a warning, and a false warning.
  */
 #include <mpi.h>

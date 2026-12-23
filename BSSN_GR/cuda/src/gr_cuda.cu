@@ -178,8 +178,7 @@ int main(int argc, char** argv) {
     if (!rank)
         for (const std::string& term : bssn::gpuIgnoredTerms())
             std::cerr << YLW << "WARNING: " << NRM << term
-                      << " is ignored: the GPU driver does not evolve this "
-                         "term, so the run differs from a CPU run"
+                      << " is ignored: this GPU build does not evolve the term"
                       << std::endl;
 
     // 2. generate the initial grid.
