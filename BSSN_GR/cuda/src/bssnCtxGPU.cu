@@ -72,8 +72,21 @@ BSSNCtxGPU::BSSNCtxGPU(ot::Mesh* pMesh) : Ctx() {
     // }
     // GPUDevice::host_to_device<BSSN_EVAR_DERIVS>(m_deriv_evars,m_dptr_deriv_evars,DEVICE_RHS_NSTREAMS);
     int maxbytes = 13 * 13 * 13 * 8 * 3;  // 3 blocks KB
-    cudaFuncSetAttribute(device::eval_rhs3<3, 13, 13>,
-                         cudaFuncAttributeMaxDynamicSharedMemorySize, maxbytes);
+    const cudaError_t shared_mem_err =
+        cudaFuncSetAttribute(device::eval_rhs3<3, 13, 13>,
+                             cudaFuncAttributeMaxDynamicSharedMemorySize,
+                             maxbytes);
+    if (shared_mem_err != cudaSuccess) {
+        int gpu = 0, limit = 0;
+        cudaGetDevice(&gpu);
+        cudaDeviceGetAttribute(&limit, cudaDevAttrMaxSharedMemoryPerBlockOptin,
+                               gpu);
+        std::cerr << "The BSSN GPU RHS needs " << maxbytes
+                  << " bytes of shared memory per block; this GPU gives at most "
+                  << limit << " (" << cudaGetErrorString(shared_mem_err) << ")"
+                  << std::endl;
+        MPI_Abort(MPI_COMM_WORLD, 1);
+    }
 
     ot::dealloc_mpi_ctx<DendroScalar>(m_uiMesh, m_mpi_ctx, BSSN_NUM_VARS,
                                       BSSN_ASYNC_COMM_K);
