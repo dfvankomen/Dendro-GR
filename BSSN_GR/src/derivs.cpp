@@ -284,20 +284,26 @@ void set_appropriate_derivs(const unsigned pw) {
 #ifdef DENDRO_USE_NEW_DERIVS
 bool is_puncture_block(const double *pmin, const double *pmax,
                        const unsigned int *sz, unsigned int pw) {
-    if (bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS == 0) return false;
     const unsigned int Nb = bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS;
+    const double R        = bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS;
+    if (Nb == 0 && !(R > 0.0)) return false;
     for (unsigned int b = 0; b < 2; ++b) {
         const double bc[3] = {bssn::BSSN_BH_LOC[b].x(), bssn::BSSN_BH_LOC[b].y(),
                               bssn::BSSN_BH_LOC[b].z()};
-        bool inside = true;
-        for (unsigned int d = 0; d < 3 && inside; ++d) {
+        bool inside = (Nb > 0);
+        double d2   = 0.0;  // squared distance from the puncture to the interior box
+        for (unsigned int d = 0; d < 3; ++d) {
             const double h_d  = (pmax[d] - pmin[d]) / (sz[d] - 1);
             const double lo_i = pmin[d] + pw * h_d;
             const double hi_i = pmax[d] - pw * h_d;
-            const double mrg  = (Nb - 1) * (hi_i - lo_i);
-            if (bc[d] < lo_i - mrg || bc[d] > hi_i + mrg) inside = false;
+            if (Nb > 0) {
+                const double mrg = (Nb - 1) * (hi_i - lo_i);
+                if (bc[d] < lo_i - mrg || bc[d] > hi_i + mrg) inside = false;
+            }
+            const double gap = std::max({lo_i - bc[d], 0.0, bc[d] - hi_i});
+            d2 += gap * gap;
         }
-        if (inside) return true;
+        if (inside || (R > 0.0 && d2 <= R * R)) return true;
     }
     return false;
 }

@@ -52,7 +52,10 @@ extern std::vector<double> BSSN_DERIV_INMATFILT_SECOND_COEFFS;
 // Puncture-block explicit fallback. NBLOCKS: 0 = off, N>=1 = explicit derivs on
 // blocks within N-1 block-widths of a puncture. FALLBACK_*: "auto" matches the
 // configured scheme's order, else an explicit scheme name (e.g. "E6").
+// RADIUS (M, default 0 = off): also explicit on any block whose interior comes
+// within RADIUS of a puncture, so the core reaches across block faces.
 extern unsigned int BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS;
+extern double BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS;
 extern std::string BSSN_DERIV_PUNCTURE_FALLBACK_FIRST;
 extern std::string BSSN_DERIV_PUNCTURE_FALLBACK_SECOND;
 // Outer-boundary blocks (bflag != 0) use the explicit 2nd-deriv fallback:

@@ -85,6 +85,8 @@ int main(int argc, char** argv) {
                      bssn::BSSN_DERIV_INMATFILT_SECOND_COEFFS, Reals{0.625}),
         Entry<unsigned int>("BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS",
                             bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS, 5),
+        Entry<double>("BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS",
+                      bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS, 0.375),
         Entry<Str>("BSSN_DERIV_PUNCTURE_FALLBACK_FIRST",
                    bssn::BSSN_DERIV_PUNCTURE_FALLBACK_FIRST, "E4"),
         Entry<Str>("BSSN_DERIV_PUNCTURE_FALLBACK_SECOND",
