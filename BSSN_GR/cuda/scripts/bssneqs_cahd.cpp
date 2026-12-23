@@ -1,0 +1,24 @@
+// Generated: cd CodeGen && python3 bssn_ssl_cahd_gpu.py
+const double DENDRO_0 = ((dx_i)*(dx_i));
+const double DENDRO_1 = 2*DENDRO_igt1;
+const double DENDRO_2 = 2*DENDRO_igt2;
+const double DENDRO_3 = 2*DENDRO_igt4;
+const double DENDRO_4 = ((DENDRO_igt1)*(DENDRO_igt1));
+const double DENDRO_5 = ((DENDRO_igt2)*(DENDRO_igt2));
+const double DENDRO_6 = At1[pp]*DENDRO_igt0;
+const double DENDRO_7 = At2[pp]*DENDRO_igt0;
+const double DENDRO_8 = DENDRO_igt1*DENDRO_igt2;
+const double DENDRO_9 = 2*At4[pp];
+const double DENDRO_10 = ((DENDRO_igt4)*(DENDRO_igt4));
+const double DENDRO_11 = 2*At1[pp];
+const double DENDRO_12 = 2*At2[pp];
+const double DENDRO_13 = DENDRO_igt1*DENDRO_igt4;
+const double DENDRO_14 = DENDRO_igt3*DENDRO_igt4;
+const double DENDRO_15 = DENDRO_igt2*DENDRO_igt4;
+const double DENDRO_16 = At4[pp]*DENDRO_igt5;
+const double DENDRO_17 = At0[pp]*DENDRO_igt0;
+const double DENDRO_18 = At3[pp]*DENDRO_igt1;
+const double DENDRO_19 = At4[pp]*DENDRO_igt1;
+const double DENDRO_20 = At4[pp]*DENDRO_igt2;
+const double DENDRO_21 = At5[pp]*DENDRO_igt2;
+chi_rhs[pp] += BSSN_CAHD_C*DENDRO_0*chi[pp]*(-At0[pp]*(At0[pp]*((DENDRO_igt0)*(DENDRO_igt0)) + At3[pp]*DENDRO_4 + At5[pp]*DENDRO_5 + DENDRO_1*DENDRO_6 + DENDRO_2*DENDRO_7 + DENDRO_8*DENDRO_9) - At3[pp]*(At0[pp]*DENDRO_4 + At3[pp]*((DENDRO_igt3)*(DENDRO_igt3)) + At5[pp]*DENDRO_10 + DENDRO_11*DENDRO_igt1*DENDRO_igt3 + DENDRO_12*DENDRO_13 + DENDRO_14*DENDRO_9) - At5[pp]*(At0[pp]*DENDRO_5 + At3[pp]*DENDRO_10 + At5[pp]*((DENDRO_igt5)*(DENDRO_igt5)) + DENDRO_11*DENDRO_15 + DENDRO_12*DENDRO_igt2*DENDRO_igt5 + DENDRO_16*DENDRO_3) + DENDRO_1*DENDRO_RIJ1*chi[pp] - DENDRO_11*(At1[pp]*DENDRO_4 + At2[pp]*DENDRO_8 + DENDRO_17*DENDRO_igt1 + DENDRO_18*DENDRO_igt3 + DENDRO_19*DENDRO_igt4 + DENDRO_20*DENDRO_igt3 + DENDRO_21*DENDRO_igt4 + DENDRO_6*DENDRO_igt3 + DENDRO_7*DENDRO_igt4) - DENDRO_12*(At1[pp]*DENDRO_8 + At2[pp]*DENDRO_5 + DENDRO_17*DENDRO_igt2 + DENDRO_18*DENDRO_igt4 + DENDRO_19*DENDRO_igt5 + DENDRO_20*DENDRO_igt4 + DENDRO_21*DENDRO_igt5 + DENDRO_6*DENDRO_igt4 + DENDRO_7*DENDRO_igt5) + DENDRO_2*DENDRO_RIJ2*chi[pp] + DENDRO_3*DENDRO_RIJ4*chi[pp] - DENDRO_9*(At0[pp]*DENDRO_8 + At1[pp]*DENDRO_13 + At1[pp]*DENDRO_igt2*DENDRO_igt3 + At2[pp]*DENDRO_15 + At2[pp]*DENDRO_igt1*DENDRO_igt5 + At3[pp]*DENDRO_14 + At4[pp]*DENDRO_10 + At5[pp]*DENDRO_igt4*DENDRO_igt5 + DENDRO_16*DENDRO_igt3) + DENDRO_RIJ0*DENDRO_igt0*chi[pp] + DENDRO_RIJ3*DENDRO_igt3*chi[pp] + DENDRO_RIJ5*DENDRO_igt5*chi[pp] + (2.0/3.0)*((K[pp])*(K[pp])))/(dt*(10*DENDRO_0 + 1));

@@ -1785,11 +1785,42 @@ HOST_FUNC void bssnrhs2(DEVICE_REAL* const dptr_Fu,
     return;
 }
 
+// run-time coefficients of the slow-start lapse (SSL) and of the Hamiltonian
+// damping (CAHD); zero turns a term off
+struct SSLCAHDParams {
+    DEVICE_REAL h_ssl       = 0.0;
+    DEVICE_REAL sig_ssl     = 1.0;
+    DEVICE_REAL t           = 0.0;
+    DEVICE_REAL BSSN_CAHD_C = 0.0;
+    DEVICE_REAL dt          = 1.0;
+};
+
+// true where radiative_bc_pt sets this thread's point
+template <int pw>
+DEVICE_FUNC bool is_wall_point(const BlockGPU3D* __restrict__ const blk) {
+    const DEVICE_UINT i[3] = {(DEVICE_UINT)GPUDevice::thread_id_x() + pw,
+                              (DEVICE_UINT)GPUDevice::thread_id_y() + pw,
+                              (DEVICE_UINT)GPUDevice::thread_id_z() + pw};
+    const DEVICE_UINT low[3]  = {OCT_DIR_LEFT, OCT_DIR_DOWN, OCT_DIR_BACK};
+    const DEVICE_UINT high[3] = {OCT_DIR_RIGHT, OCT_DIR_UP, OCT_DIR_FRONT};
+    for (int d = 0; d < 3; d++) {
+        if ((blk->m_bflag & (1u << low[d])) && i[d] == pw) return true;
+        if ((blk->m_bflag & (1u << high[d])) && i[d] == blk->m_sz[d] - pw - 1)
+            return true;
+    }
+    return false;
+}
+
 template <int pw, int nx, int pencil_sz>
 GLOBAL_FUNC __launch_bounds__(343, 3) void eval_rhs3(
     DEVICE_REAL* const dptr_Fu, const DEVICE_REAL* const dptr_u,
     const BlockGPU3D* dptr_blk, DEVICE_UINT nblocks, DEVICE_UINT szpdof_uz,
-    DEVICE_REAL ko_sigma) {
+    DEVICE_REAL ko_sigma, SSLCAHDParams ssl_cahd) {
+    const DEVICE_REAL h_ssl       = ssl_cahd.h_ssl;
+    const DEVICE_REAL sig_ssl     = ssl_cahd.sig_ssl;
+    const DEVICE_REAL t           = ssl_cahd.t;
+    const DEVICE_REAL BSSN_CAHD_C = ssl_cahd.BSSN_CAHD_C;
+    const DEVICE_REAL dt          = ssl_cahd.dt;
     extern __shared__ DEVICE_REAL shared_mem[];
     // __shared__ DEVICE_REAL su[pencil_sz * pencil_sz *pencil_sz];
     // __shared__ DEVICE_REAL Du[pencil_sz * pencil_sz *pencil_sz];
@@ -1923,6 +1954,8 @@ GLOBAL_FUNC __launch_bounds__(343, 3) void eval_rhs3(
     const DEVICE_REAL x               = blk->m_ptMin[0] + i * hx;
     const DEVICE_REAL y               = blk->m_ptMin[1] + j * blk->m_dx[1];
     const DEVICE_REAL z               = blk->m_ptMin[2] + k * blk->m_dx[2];
+    // the block's smallest spacing
+    const DEVICE_REAL dx_i = min(min(hx, blk->m_dx[1]), blk->m_dx[2]);
 
     const DEVICE_REAL RIT_ETA_OUTER   = 0.25;
     const DEVICE_REAL RIT_ETA_CENTRAL = 2.0;
@@ -2044,12 +2077,12 @@ template <int pw, int pencil_sz, int nx, int BATCHED_GRAIN_SZ, int nstreams>
 HOST_FUNC void bssnrhs3(DEVICE_REAL* const dptr_Fu,
                         const DEVICE_REAL* const dptr_u, BlockGPU3D* dptr_blk,
                         DEVICE_UINT nblocks, DEVICE_UINT szpdof_uz,
-                        DEVICE_REAL ko_sigma) {
+                        DEVICE_REAL ko_sigma, SSLCAHDParams ssl_cahd) {
     dim3 gb = dim3(nblocks, 1, 1);
     dim3 tb = dim3(7, 7, 7);
 
     eval_rhs3<pw, nx, pencil_sz><<<gb, tb, 13 * 13 * 13 * 8 * 3>>>(
-        dptr_Fu, dptr_u, dptr_blk, nblocks, szpdof_uz, ko_sigma);
+        dptr_Fu, dptr_u, dptr_blk, nblocks, szpdof_uz, ko_sigma, ssl_cahd);
     cudaDeviceSynchronize();
 
     return;
