@@ -961,9 +961,7 @@ int BSSNCtxGPU::restore_checkpt() {
             bssn::BSSN_MERGED_CHKPT_WRITTEN =
                 meta.hasMergedLatch ? meta.mergedChkptWritten : m_bIsBHMerged;
 
-            if (m_bhHistory && checkPoint.contains("DENDRO_BSSN_BH_HISTORY"))
-                m_bhHistory->restore(
-                    checkPoint["DENDRO_BSSN_BH_HISTORY"].get<std::string>());
+            restore_bh_history(m_bhHistory.get(), checkPoint);
 
             // no restoreStep[restoreFileIndex] write here -- dead, and it
             // overflowed the 2-element array for slot 3
@@ -1190,6 +1188,22 @@ int BSSNCtxGPU::restore_checkpt() {
                   << " restored mesh size: " << totalElems << std::endl;
 
     m_uiIsETSSynced = false;
+
+#ifdef BSSN_EXTRACT_BH_LOCATIONS
+    // Seeding the tracker here, not at the first tracking step, keeps the
+    // motion in between.
+    if (m_bhHistory->times().empty()) {
+        if (!rank)
+            std::cout << YLW << "WARNING: " << NRM
+                      << "checkpoint has no BH history; its BH locations are "
+                         "taken as those at t = "
+                      << m_uiTinfo._m_uiT
+                      << ", but some older versions saved those of another time."
+                      << std::endl;
+        this->evolve_bh_loc();
+    }
+#endif
+
     return 0;
 }
 
@@ -1433,9 +1447,13 @@ void BSSNCtxGPU::evolve_bh_loc() {
 #ifdef BSSN_EXTRACT_BH_LOCATIONS
     // early exit if we're at time step zero!
     if (m_bBHEvolved) return;
+    // a second entry at one time makes the relative velocity 0/0
+    if (!m_bhHistory->times().empty() &&
+        m_bhHistory->times().back() == m_uiTinfo._m_uiT)
+        return;
 
     // step zero doesn't move the BHs, it only seeds the velocity and history.
-    // Same without history: nothing says when the locations were last moved.
+    // Same for the call that restore_checkpt() makes without history.
     // this->compute_constraint_variables();
 
     // compute how long it's been since the last time we calculatd it, thanks to
