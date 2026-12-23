@@ -410,6 +410,13 @@ int main(int argc, char** argv) {
             for (unsigned int node = pMesh.getNodeLocalBegin();
                  node < pMesh.getNodeLocalEnd(); node++) {
                 varDiff[i][node] = varFx[i][node] - varSFx[i][node];
+                // the l_inf maximum can drop a NaN
+                if (std::isnan(varDiff[i][node])) {
+                    if (!failed)
+                        std::cout << "FAIL var: " << i << " NaN on rank "
+                                  << rank << std::endl;
+                    failed = 1;
+                }
             }
         }
 
@@ -441,7 +448,7 @@ int main(int argc, char** argv) {
     delete[] varDiff;
     delete[] unzipVarSFx;
 
-    MPI_Bcast(&failed, 1, MPI_INT, 0, comm);
+    MPI_Allreduce(MPI_IN_PLACE, &failed, 1, MPI_INT, MPI_MAX, comm);
     meshOwner.reset();  // frees communicators, so before MPI_Finalize
     MPI_Finalize();
     return failed;
