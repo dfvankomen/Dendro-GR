@@ -288,6 +288,8 @@ bssn_add_executable(checkDerivs src/checkDerivatives.cpp)
 bssn_add_executable(testBssnRhs src/testBssnRhs.cpp)
 # takes a par file, writes and restores checkpoints in the working directory
 bssn_add_executable(testRestoreNoHistory src/testRestoreNoHistory.cpp src/bssnAEH.cpp src/bssnCtx.cpp)
+# exits nonzero on fail
+bssn_add_executable(testKerrData src/testKerrData.cpp)
 # reads a par file, writes the dump, reads it back; exits nonzero on fail
 bssn_add_executable(testParamDump src/testParamDump.cpp)
 # takes a par file, writes checkpoints in the working directory; needs MPI ranks
