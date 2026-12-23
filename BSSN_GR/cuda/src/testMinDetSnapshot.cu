@@ -54,7 +54,7 @@ void setFields(bssn::BSSNCtxGPU& ctx) {
                    bssn::VAR::U_SYMGT5})
         std::fill_n(evar[v], dof, 1.0);
     std::fill_n(evar[bssn::VAR::U_SYMGT0], dof, DET);
-    ctx.host_to_device_sync();
+    ctx.host_to_device_sync(ctx.get_mesh());
 }
 
 // MIN_DET_GT is the seventh column of the last line
