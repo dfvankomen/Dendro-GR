@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <cstdlib>  // std::getenv for the RHS-schedule resolver
 #include <filesystem>
+#include <sstream>
 #include <string>
 #include <tuple>
 
@@ -184,6 +185,23 @@ void readParamFile(const char* fName, MPI_Comm comm) {
 
     // do this last: it needs every prefix the par may have overridden
     ensure_output_dirs(comm);
+}
+
+std::vector<std::string> gpuIgnoredTerms() {
+    std::vector<std::string> ignored;
+    auto add = [&](const char* key, double value, const char* term) {
+        std::ostringstream s;
+        s << key << " = " << value << " (" << term << ")";
+        ignored.push_back(s.str());
+    };
+
+    if (bssn::BSSN_SSL_H != 0.0) add("BSSN_SSL_H", bssn::BSSN_SSL_H, "SSL");
+    if (bssn::BSSN_CAHD_C != 0.0) add("BSSN_CAHD_C", bssn::BSSN_CAHD_C, "CAHD");
+    if (bssn::BSSN_KO_SIGMA_SCALE_BY_CONFORMAL)
+        add("BSSN_KO_SIGMA_SCALE_BY_CONFORMAL", 1, "CAKO");
+    if (bssn::BSSN_KO_SIGMA_SCALE_BY_CONFORMAL_POST_MERGER_ONLY)
+        add("BSSN_KO_SIGMA_SCALE_BY_CONFORMAL_POST_MERGER_ONLY", 1, "CAKO");
+    return ignored;
 }
 
 void dumpParamFile(std::ostream& sout, int root, MPI_Comm comm) {
@@ -1675,7 +1693,7 @@ void blockAdaptiveOctree(std::vector<ot::TreeNode>& tmpNodes,
     xRange_b =
         pt_g_min[0];  //(rank*(pt_g_max[0]-pt_g_min[0]))/npes + pt_g_min[0];
     xRange_e =
-        pt_g_max[1];  //((rank+1)*(pt_g_max[0]-pt_g_min[0]))/npes + pt_g_min[0];
+        pt_g_max[0];  //((rank+1)*(pt_g_max[0]-pt_g_min[0]))/npes + pt_g_min[0];
 
     unsigned int stepSz = 1u << (maxDepth - regLev);
 

@@ -132,8 +132,8 @@ BSSNCtxGPU::~BSSNCtxGPU() {
     return;
 }
 
-int BSSNCtxGPU::host_to_device_sync() {
-    if (!m_uiMesh->isActive()) return 0;
+int BSSNCtxGPU::host_to_device_sync(const ot::Mesh* pMesh) {
+    if (!pMesh->isActive()) return 0;
 
 #ifdef __PROFILE_CTX__
     m_uiCtxpt[ts::CTXPROFILE::H2D].start();
@@ -207,7 +207,7 @@ int BSSNCtxGPU::device_to_host_async(cudaStream_t s) {
 int BSSNCtxGPU::initialize() {
     if (bssn::BSSN_RESTORE_SOLVER) {
         this->restore_checkpt();
-        this->host_to_device_sync();
+        this->host_to_device_sync(m_uiMesh);
         return 0;
     }
 
@@ -341,7 +341,7 @@ int BSSNCtxGPU::initialize() {
 
     set_appropriate_derivs(bssn::BSSN_PADDING_WIDTH);
 
-    this->host_to_device_sync();
+    this->host_to_device_sync(m_uiMesh);
     return 0;
 }
 
@@ -1453,7 +1453,7 @@ int BSSNCtxGPU::grid_transfer(const ot::Mesh* m_new) {
     }
 #endif
 
-    this->host_to_device_sync();
+    this->host_to_device_sync(m_new);
     m_uiIsETSSynced = false;
 
 #ifdef __PROFILE_CTX__

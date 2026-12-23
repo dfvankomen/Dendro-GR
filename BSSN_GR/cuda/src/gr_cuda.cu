@@ -175,6 +175,13 @@ int main(int argc, char** argv) {
         MPI_Abort(comm, 1);
     }
 
+    if (!rank)
+        for (const std::string& term : bssn::gpuIgnoredTerms())
+            std::cerr << YLW << "WARNING: " << NRM << term
+                      << " is ignored: the GPU driver does not evolve this "
+                         "term, so the run differs from a CPU run"
+                      << std::endl;
+
     // 2. generate the initial grid.
     std::vector<ot::TreeNode> tmpNodes;
     std::function<void(double, double, double, double*)> f_init =
@@ -526,6 +533,12 @@ int main(int argc, char** argv) {
         delete bssnCtx;
         delete tmp_mesh;
         delete ets;
+    } else {
+        if (!rank)
+            std::cerr << RED
+                      << "Not starting solver, ts_mode needs to be set to 1!"
+                      << NRM << std::endl;
+        MPI_Abort(comm, 1);
     }
 
     MPI_Finalize();

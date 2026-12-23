@@ -290,14 +290,20 @@ bssn_add_executable(testBssnRhs src/testBssnRhs.cpp)
 bssn_add_executable(testRestoreNoHistory src/testRestoreNoHistory.cpp src/bssnAEH.cpp src/bssnCtx.cpp)
 # exits nonzero on fail
 bssn_add_executable(testKerrData src/testKerrData.cpp)
+# extents of the block-adaptive initial octree; exits nonzero on fail
+bssn_add_executable(testBlockAdaptiveOctree src/testBlockAdaptiveOctree.cpp)
 # reads a par file, writes the dump, reads it back; exits nonzero on fail
 bssn_add_executable(testParamDump src/testParamDump.cpp)
 # takes a par file, writes checkpoints in the working directory; needs MPI ranks
 bssn_add_executable(testMergerCheckpoint src/testMergerCheckpoint.cpp src/bssnAEH.cpp src/bssnCtx.cpp)
+# negative values for unsigned par keys are rejected; exits nonzero on fail
+bssn_add_executable(testNegativeUnsigned src/testNegativeUnsigned.cpp)
 # Strong/weak scaling benchmark: a few RK steps, no remesh, no IO; emits the
 # per-step profiling JSONL. Same flag system as bssnSolver, so each compile-flag
 # combo's binary mirrors the solver.
 bssn_add_executable(bssnScalingBench src/bssn_scaling_bench.cpp src/bssnAEH.cpp src/bssnCtx.cpp)
+# which enabled terms the GPU driver must warn about; exits nonzero on fail
+bssn_add_executable(testGpuIgnoredTerms src/testGpuIgnoredTerms.cpp)
 
 if(WITH_CUDA)
   # Helper macro for CUDA executables so we guarantee RDC is on!
