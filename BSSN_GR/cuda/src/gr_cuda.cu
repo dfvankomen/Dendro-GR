@@ -175,6 +175,13 @@ int main(int argc, char** argv) {
         MPI_Abort(comm, 1);
     }
 
+    if (!rank)
+        for (const std::string& term : bssn::gpuIgnoredTerms())
+            std::cerr << YLW << "WARNING: " << NRM << term
+                      << " is ignored: the GPU driver does not evolve this "
+                         "term, so the run differs from a CPU run"
+                      << std::endl;
+
     // 2. generate the initial grid.
     std::vector<ot::TreeNode> tmpNodes;
     std::function<void(double, double, double, double*)> f_init =

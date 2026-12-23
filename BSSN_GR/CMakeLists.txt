@@ -290,6 +290,8 @@ bssn_add_executable(testParamDump src/testParamDump.cpp)
 # per-step profiling JSONL. Same flag system as bssnSolver, so each compile-flag
 # combo's binary mirrors the solver.
 bssn_add_executable(bssnScalingBench src/bssn_scaling_bench.cpp src/bssnAEH.cpp src/bssnCtx.cpp)
+# which enabled terms the GPU driver must warn about; exits nonzero on fail
+bssn_add_executable(testGpuIgnoredTerms src/testGpuIgnoredTerms.cpp)
 
 if(WITH_CUDA)
   # Helper macro for CUDA executables so we guarantee RDC is on!
