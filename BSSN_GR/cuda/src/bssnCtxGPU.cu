@@ -1013,6 +1013,8 @@ int BSSNCtxGPU::restore_checkpt() {
     }
 
     MPI_Bcast(&m_uiTinfo, sizeof(ts::TSInfo), MPI_BYTE, 0, comm);
+    // the damping in the RHS divides by it
+    bssn::BSSN_RK45_TIME_STEP_SIZE = m_uiTinfo._m_uiTh;
     par::Mpi_Bcast(&bssn::BSSN_WAVELET_TOL, 1, 0, comm);
     par::Mpi_Bcast(&bssn::BSSN_LOAD_IMB_TOL, 1, 0, comm);
 
