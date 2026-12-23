@@ -13,10 +13,11 @@ constexpr unsigned int PW     = 3;
 constexpr unsigned int SZ[3]  = {13, 13, 13};
 constexpr double H            = 1.0 / 6.0;  // interior of 7 points spans 1
 
-// Block whose interior is [i, i+1] x [j, j+1] x [k, k+1].
-bool marked(int i, int j, int k) {
-    const double pmin[3] = {i - PW * H, j - PW * H, k - PW * H};
-    const double pmax[3] = {i + 1 + PW * H, j + 1 + PW * H, k + 1 + PW * H};
+// Block with interior corner (x, y, z) and the given interior width.
+bool marked(double x, double y, double z, double width = 1.0) {
+    const double pad     = PW * H * width;
+    const double pmin[3] = {x - pad, y - pad, z - pad};
+    const double pmax[3] = {x + width + pad, y + width + pad, z + width + pad};
     return is_puncture_block(pmin, pmax, SZ, PW);
 }
 
@@ -78,6 +79,28 @@ int main(int argc, char** argv) {
     bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS = 1;
     place(0.5, 0.5, 0.74);
     expect("radius 0.25, 0.26 below the top face", count_marked(), 1);
+
+    // NBLOCKS 2 and a radius: a block is explicit if either rule marks it.
+    bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS = 2;
+    bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS  = 0.0;
+    place(0.5, 0.5, 0.5);
+    expect("NBLOCKS 2, radius 0: the block and its 26 neighbors", count_marked(), 27);
+    bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS = 0.7;  // alone: 7
+    expect("NBLOCKS 2 + radius 0.7 keeps all 27", count_marked(), 27);
+    bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS = 1.55;  // 3 blocks two away
+    expect("NBLOCKS 2 + radius 1.55 adds 3", count_marked(), 30);
+
+    // A block 40 wide, 30 from the puncture: NBLOCKS 2 reaches it, a radius does not.
+    bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS = 0.0;
+    expect("NBLOCKS 2, wide block 30 away", marked(30.5, 0.0, 0.0, 40.0), 1);
+    bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS = 1;
+    bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS  = 1.0;
+    expect("radius 1.0, wide block 30 away", marked(30.5, 0.0, 0.0, 40.0), 0);
+
+    // The second puncture counts too.
+    bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS = 0.25;
+    bssn::BSSN_BH_LOC[1] = Point(-1.5, 0.5, 0.5);
+    expect("radius 0.25, two punctures in two blocks", count_marked(), 2);
 
     std::printf("%s\n", fails ? "testPunctureCore: FAIL" : "testPunctureCore: pass");
     MPI_Finalize();
