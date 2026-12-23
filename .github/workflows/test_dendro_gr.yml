@@ -13,6 +13,7 @@ env:
   BUILD_TYPE: Release
   # Single-node runs: skip the runner's flaky Azure MANA verbs device (UCX init_worker EIO)
   UCX_TLS: self,sm
+  CCACHE_DIR: /tmp/ccache
 
 jobs:
   build-test-mpich:
@@ -25,15 +26,30 @@ jobs:
       - name: Setup MPI
         uses: mpi4py/setup-mpi@v1
       - name: Install GSL/BLAS/LAPACK
-        run: sudo apt-get install -y libgsl-dev libblas-dev liblapack-dev
+        run: sudo apt-get install -y ccache libgsl-dev libblas-dev liblapack-dev
+      # the build uses -march=native and runners differ, so the key names the CPU;
+      # keyed by commit too, so each run saves and falls back to the newest one
+      - name: Name the CPU
+        run: echo "CPU_ID=$(gcc -march=native -Q --help=target | sha256sum | cut -c1-12)" >> "$GITHUB_ENV"
+      - name: Compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ${{env.CCACHE_DIR}}
+          key: ccache-cpu-${{env.CPU_ID}}-${{ github.sha }}
+          restore-keys: ccache-cpu-${{env.CPU_ID}}-
       - name: CMake Configuration
-        run: cmake -S . -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DBSSN_ENABLE_VTU_CONSTRAINT_OUT=OFF -DBSSN_ENABLE_VTU_OUTPUT=OFF -DBSSN_EXTRACT_GRAVITATIONAL_WAVES=OFF
+        run: cmake -S . -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DBSSN_ENABLE_VTU_CONSTRAINT_OUT=OFF -DBSSN_ENABLE_VTU_OUTPUT=OFF -DBSSN_EXTRACT_GRAVITATIONAL_WAVES=OFF
       - name: Build Test Targets
         run: cmake --build ${{github.workspace}}/build --parallel $(nproc) --config ${{env.BUILD_TYPE}} --target bssnSolver
       - name: The parameter dump reads back to the same run
         run: |
           cmake --build ${{github.workspace}}/build --parallel $(nproc) --config ${{env.BUILD_TYPE}} --target testParamDump
           cd ${{github.workspace}}/build/BSSN_GR ; ./testParamDump ../../BSSN_GR/pars/q1.tinytest.par.toml
+      # the worst relative error measured is 1.14e-4 (a mixed second derivative)
+      - name: Flat space is a fixed point of the RHS, and the derivatives are accurate
+        run: |
+          cmake --build ${{github.workspace}}/build --parallel $(nproc) --config ${{env.BUILD_TYPE}} --target testBssnRhs checkDerivs
+          cd ${{github.workspace}}/build/BSSN_GR ; ./testBssnRhs ; mpirun -np 2 ./checkDerivs 8 1e-7 0.1 6 1.5e-4
       - name: Test BSSN Solver with "Small" tests
         run: cd ${{github.workspace}}/build/BSSN_GR ; mpirun -np 4 ./bssnSolver ../../BSSN_GR/pars/q1.tinytest.par.toml
       - name: The Fluid block-adaptive octree fills the box it is given
@@ -54,13 +70,28 @@ jobs:
       - name: Setup MPI
         uses: mpi4py/setup-mpi@v1
       - name: Install GSL/BLAS/LAPACK
-        run: sudo apt-get install -y libgsl-dev libblas-dev liblapack-dev
+        run: sudo apt-get install -y ccache libgsl-dev libblas-dev liblapack-dev
+      # the build uses -march=native and runners differ, so the key names the CPU;
+      # keyed by commit too, so each run saves and falls back to the newest one
+      - name: Name the CPU
+        run: echo "CPU_ID=$(gcc -march=native -Q --help=target | sha256sum | cut -c1-12)" >> "$GITHUB_ENV"
+      - name: Compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ${{env.CCACHE_DIR}}
+          key: ccache-derivs-${{env.CPU_ID}}-${{ github.sha }}
+          restore-keys: ccache-derivs-${{env.CPU_ID}}-
       - name: CMake Configuration (new derivatives)
-        run: cmake -S . -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DDENDRO_USE_NEW_DERIVS=ON -DBSSN_ENABLE_VTU_CONSTRAINT_OUT=OFF -DBSSN_ENABLE_VTU_OUTPUT=OFF -DBSSN_EXTRACT_GRAVITATIONAL_WAVES=OFF
+        run: cmake -S . -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DDENDRO_USE_NEW_DERIVS=ON -DBSSN_ENABLE_VTU_CONSTRAINT_OUT=OFF -DBSSN_ENABLE_VTU_OUTPUT=OFF -DBSSN_EXTRACT_GRAVITATIONAL_WAVES=OFF
       - name: The parameter dump keeps the derivative keys
         run: |
           cmake --build ${{github.workspace}}/build --parallel $(nproc) --config ${{env.BUILD_TYPE}} --target testParamDump
           cd ${{github.workspace}}/build/BSSN_GR ; ./testParamDump ../../BSSN_GR/pars/q1.tinytest.par.toml
+      # the worst relative error measured is 1.14e-4 (a mixed second derivative)
+      - name: Flat space is a fixed point of the RHS, and the derivatives are accurate
+        run: |
+          cmake --build ${{github.workspace}}/build --parallel $(nproc) --config ${{env.BUILD_TYPE}} --target testBssnRhs checkDerivs
+          cd ${{github.workspace}}/build/BSSN_GR ; ./testBssnRhs ; mpirun -np 2 ./checkDerivs 8 1e-7 0.1 6 1.5e-4
 
   # WITH_CUDA is OFF by default, so nothing else compiles bssnCtxGPU.cu -- GPU
   # code can sit broken indefinitely. Runners have no GPU, so this is a
@@ -74,7 +105,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends \
-            build-essential cmake ninja-build git ca-certificates \
+            build-essential ccache cmake ninja-build git ca-certificates \
             libopenmpi-dev openmpi-bin \
             libgsl-dev libblas-dev liblapack-dev gfortran
       - name: Checkout
@@ -85,6 +116,16 @@ jobs:
         # the container runs as root but the mounted checkout is the runner
         # user's; checkout's own safe.directory lives in a temporary HOME
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      # the build uses -march=native and runners differ, so the key names the CPU;
+      # keyed by commit too, so each run saves and falls back to the newest one
+      - name: Name the CPU
+        run: echo "CPU_ID=$(gcc -march=native -Q --help=target | sha256sum | cut -c1-12)" >> "$GITHUB_ENV"
+      - name: Compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ${{env.CCACHE_DIR}}
+          key: ccache-cuda-${{env.CPU_ID}}-${{ github.sha }}
+          restore-keys: ccache-cuda-${{env.CPU_ID}}-
       - name: CMake Configuration (CUDA)
         # architecture is pinned because the runner has no GPU to detect from
         # build dir is relative to the checkout: in a container github.workspace
@@ -92,6 +133,9 @@ jobs:
         run: |
           cmake -S . -B build-cuda -G Ninja \
             -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CUDA_COMPILER_LAUNCHER=ccache \
             -DWITH_CUDA=ON \
             -DCMAKE_CUDA_ARCHITECTURES=80 \
             -DBSSN_ENABLE_VTU_CONSTRAINT_OUT=OFF \
