@@ -54,6 +54,7 @@ extern std::vector<double> BSSN_DERIV_INMATFILT_SECOND_COEFFS;
 // configured scheme's order, else an explicit scheme name (e.g. "E6").
 // RADIUS (M, default 0 = off): also explicit on any block whose interior comes
 // within RADIUS of a puncture, so the core reaches across block faces.
+// TODO(David): experimental (puncture_core 2026-12-23); remove if the q=2 radius test does not adopt it.
 extern unsigned int BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS;
 extern double BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS;
 extern std::string BSSN_DERIV_PUNCTURE_FALLBACK_FIRST;
