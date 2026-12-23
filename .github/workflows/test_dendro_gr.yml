@@ -165,4 +165,4 @@ jobs:
             -DBSSN_ENABLE_VTU_OUTPUT=OFF \
             -DBSSN_EXTRACT_GRAVITATIONAL_WAVES=OFF
       - name: Build bssnSolverCUDA
-        run: cmake --build build-cuda --parallel $(nproc) --target bssnSolverCUDA
+        run: cmake --build build-cuda --parallel $(nproc) --target bssnSolverCUDA testMinDetSnapshot
