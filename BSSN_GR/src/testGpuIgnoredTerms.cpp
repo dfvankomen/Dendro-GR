@@ -35,7 +35,11 @@ int main(int argc, char** argv) {
     }
 
     bssn::readParamFile(argv[1], MPI_COMM_WORLD);
+#ifdef BSSN_ENABLE_SSL_HD
+    expect("q1", {});
+#else
     expect("q1", {"BSSN_SSL_H = 0.6 (SSL)", "BSSN_CAHD_C = 0.06 (CAHD)"});
+#endif
 
     bssn::BSSN_SSL_H                                        = 0.0;
     bssn::BSSN_CAHD_C                                       = 0.0;

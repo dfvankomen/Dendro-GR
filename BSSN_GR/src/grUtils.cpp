@@ -195,8 +195,10 @@ std::vector<std::string> gpuIgnoredTerms() {
         ignored.push_back(s.str());
     };
 
+#ifndef BSSN_ENABLE_SSL_HD
     if (bssn::BSSN_SSL_H != 0.0) add("BSSN_SSL_H", bssn::BSSN_SSL_H, "SSL");
     if (bssn::BSSN_CAHD_C != 0.0) add("BSSN_CAHD_C", bssn::BSSN_CAHD_C, "CAHD");
+#endif
     if (bssn::BSSN_KO_SIGMA_SCALE_BY_CONFORMAL)
         add("BSSN_KO_SIGMA_SCALE_BY_CONFORMAL", 1, "CAKO");
     if (bssn::BSSN_KO_SIGMA_SCALE_BY_CONFORMAL_POST_MERGER_ONLY)
