@@ -284,6 +284,8 @@ bssn_add_executable(bssnSolver src/bssngr_main.cpp src/bssnAEH.cpp src/bssnCtx.c
 bssn_add_executable(tpid src/TPID.cpp)
 bssn_add_executable(bssnWAMRTest src/gr_wamr_test.cpp)
 bssn_add_executable(checkDerivs src/checkDerivatives.cpp)
+# extents of the block-adaptive initial octree; exits nonzero on fail
+bssn_add_executable(testBlockAdaptiveOctree src/testBlockAdaptiveOctree.cpp)
 # reads a par file, writes the dump, reads it back; exits nonzero on fail
 bssn_add_executable(testParamDump src/testParamDump.cpp)
 # Strong/weak scaling benchmark: a few RK steps, no remesh, no IO; emits the
