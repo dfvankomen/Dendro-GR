@@ -294,6 +294,8 @@ bssn_add_executable(testRemeshGhosts src/testRemeshGhosts.cpp src/bssnAEH.cpp sr
 bssn_add_executable(testKerrData src/testKerrData.cpp)
 # extents of the block-adaptive initial octree; exits nonzero on fail
 bssn_add_executable(testBlockAdaptiveOctree src/testBlockAdaptiveOctree.cpp)
+# mirrored elements get the same wavelet tolerance and flags; exits nonzero on fail
+bssn_add_executable(testRefineMirror src/testRefineMirror.cpp)
 # reads a par file, writes the dump, reads it back; exits nonzero on fail
 bssn_add_executable(testParamDump src/testParamDump.cpp)
 # takes a par file, writes checkpoints in the working directory; needs MPI ranks

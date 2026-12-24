@@ -1248,11 +1248,15 @@ bool addRemeshWAMR(
                     wavelet_tol(c.domain_pt.x(), c.domain_pt.y(),
                                 c.domain_pt.z(), const_cast<double*>(c.hx));
                 // amplify the tolerance (effectively disable WAMR) within
-                // either BH's AMR radius.
+                // either BH's AMR radius, measured from the element's center.
+                const double half = 0.5 * bssn::BSSN_ELE_ORDER;
+                const Point center(c.domain_pt.x() + half * c.hx[0],
+                                   c.domain_pt.y() + half * c.hx[1],
+                                   c.domain_pt.z() + half * c.hx[2]);
                 const double r_BH1 =
-                    (c.domain_pt - BSSN_BH_LOC[0]).abs() / bssn::BSSN_BH1_AMR_R;
+                    (center - BSSN_BH_LOC[0]).abs() / bssn::BSSN_BH1_AMR_R;
                 const double r_BH2 =
-                    (c.domain_pt - BSSN_BH_LOC[1]).abs() / bssn::BSSN_BH2_AMR_R;
+                    (center - BSSN_BH_LOC[1]).abs() / bssn::BSSN_BH2_AMR_R;
                 if (std::min(r_BH1, r_BH2) <= 1) tol_ele *= 1e12;
 
                 double l_max = 0.0;
