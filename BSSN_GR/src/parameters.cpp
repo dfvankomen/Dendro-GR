@@ -168,11 +168,15 @@ std::vector<double> BSSN_DERIV_INMATFILT_SECOND_COEFFS   = {};
 std::vector<dendroderivs::DendroDerivatives*> BSSN_DERIVS_POOL;
 // Puncture-block explicit fallback (default ON, just the containing blocks).
 unsigned int BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS       = 1;
+double BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS              = 0.0;
 std::string BSSN_DERIV_PUNCTURE_FALLBACK_FIRST          = "auto";
 std::string BSSN_DERIV_PUNCTURE_FALLBACK_SECOND         = "auto";
 // Explicit 2nd derivs on physical-boundary (bflag != 0) blocks (default off).
 bool BSSN_DERIV_BDY_EXPLICIT_SECOND                     = false;
+unsigned int BSSN_DERIV_BDY_EXPLICIT_SECOND_ROWS        = 0;
 #endif
+
+unsigned int BSSN_SOMMERFELD_LAYERS                      = 1;
 
 double RIT_ETA_OUTER                                     = 0.25;
 double RIT_ETA_CENTRAL                                   = 2.0;
@@ -536,13 +540,19 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
          bssn::BSSN_DERIV_INMATFILT_SECOND_COEFFS, UseInitialValue},
         {"BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS",
          bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS, UseInitialValue},
+        {"BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS",
+         bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS, UseInitialValue},
         {"BSSN_DERIV_PUNCTURE_FALLBACK_FIRST",
          bssn::BSSN_DERIV_PUNCTURE_FALLBACK_FIRST, UseInitialValue},
         {"BSSN_DERIV_PUNCTURE_FALLBACK_SECOND",
          bssn::BSSN_DERIV_PUNCTURE_FALLBACK_SECOND, UseInitialValue},
         {"BSSN_DERIV_BDY_EXPLICIT_SECOND",
          bssn::BSSN_DERIV_BDY_EXPLICIT_SECOND, UseInitialValue},
+        {"BSSN_DERIV_BDY_EXPLICIT_SECOND_ROWS",
+         bssn::BSSN_DERIV_BDY_EXPLICIT_SECOND_ROWS, UseInitialValue},
 #endif
+        {"BSSN_SOMMERFELD_LAYERS", bssn::BSSN_SOMMERFELD_LAYERS,
+         UseInitialValue},
         {"BSSN_ETA_R0", bssn::BSSN_ETA_R0},
         // eta power 0 is added later
         {"BSSN_USE_WAVELET_TOL_FUNCTION", bssn::BSSN_USE_WAVELET_TOL_FUNCTION},
@@ -1300,6 +1310,8 @@ void writeParamTOMLFile(const char* fName, MPI_Comm comm) {
              bssn::BSSN_DERIV_INMATFILT_SECOND_COEFFS},
             {"BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS",
              bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS},
+            {"BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS",
+             bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS},
             {"BSSN_DERIV_PUNCTURE_FALLBACK_FIRST",
              bssn::BSSN_DERIV_PUNCTURE_FALLBACK_FIRST},
             {"BSSN_DERIV_PUNCTURE_FALLBACK_SECOND",

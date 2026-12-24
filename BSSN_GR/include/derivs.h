@@ -68,7 +68,8 @@ void deriv_mixed_set(double *const dxy, double *const dxz, double *const dyz,
 
 /**
  * @brief Does a puncture lie in this block (interior bounds expanded by
- * BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS-1 block widths)? Shared by the RHS and
+ * BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS-1 block widths), or within
+ * BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS of its interior? Shared by the RHS and
  * the constraints so the two cannot disagree about which blocks are punctures.
  */
 bool is_puncture_block(const double *pmin, const double *pmax,

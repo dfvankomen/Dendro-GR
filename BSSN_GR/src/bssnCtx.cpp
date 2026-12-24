@@ -694,7 +694,9 @@ int BSSNCtx::initialize() {
                   << bssn::BSSN_DERIV_PUNCTURE_FALLBACK_SECOND
                   << ", boundary-block explicit 2nd "
                   << (bssn::BSSN_DERIV_BDY_EXPLICIT_SECOND ? "on" : "off")
-                  << std::endl;
+                  << " (rows " << bssn::BSSN_DERIV_BDY_EXPLICIT_SECOND_ROWS
+                  << ", 0 = whole block), Sommerfeld layers "
+                  << bssn::BSSN_SOMMERFELD_LAYERS << std::endl;
 #else
         std::cout << "Derivatives: built-in stencils (no DENDRO_USE_NEW_DERIVS)"
                   << std::endl;

@@ -309,6 +309,10 @@ if(BSSN_RK_FUSE AND DENDRO_HYBRID_OMP AND DENDRO_ZIP_PLAN AND NOT BSSN_ENABLE_CU
 endif()
 # negative values for unsigned par keys are rejected; exits nonzero on fail
 bssn_add_executable(testNegativeUnsigned src/testNegativeUnsigned.cpp)
+# which blocks is_puncture_block marks, puncture on a face, an edge and a corner; exits nonzero on fail
+if(DENDRO_USE_NEW_DERIVS)  # is_puncture_block exists only with the new derivatives
+  bssn_add_executable(testPunctureCore src/testPunctureCore.cpp)
+endif()
 # Strong/weak scaling benchmark: a few RK steps, no remesh, no IO; emits the
 # per-step profiling JSONL. Same flag system as bssnSolver, so each compile-flag
 # combo's binary mirrors the solver.

@@ -52,12 +52,18 @@ extern std::vector<double> BSSN_DERIV_INMATFILT_SECOND_COEFFS;
 // Puncture-block explicit fallback. NBLOCKS: 0 = off, N>=1 = explicit derivs on
 // blocks within N-1 block-widths of a puncture. FALLBACK_*: "auto" matches the
 // configured scheme's order, else an explicit scheme name (e.g. "E6").
+// RADIUS (M, default 0 = off): also explicit on any block whose interior comes
+// within RADIUS of a puncture, so the core reaches across block faces.
+// TODO(David): experimental (puncture_core 2026-12-23); remove if the q=2 radius test does not adopt it.
 extern unsigned int BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS;
+extern double BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS;
 extern std::string BSSN_DERIV_PUNCTURE_FALLBACK_FIRST;
 extern std::string BSSN_DERIV_PUNCTURE_FALLBACK_SECOND;
 // Outer-boundary blocks (bflag != 0) use the explicit 2nd-deriv fallback:
 // compact 2nd-deriv wall closures are unstable there.
 extern bool BSSN_DERIV_BDY_EXPLICIT_SECOND;
+// 0 = whole block; N > 0 = only the N nodes nearest each wall
+extern unsigned int BSSN_DERIV_BDY_EXPLICIT_SECOND_ROWS;
 
 /**
  * @brief Non-owning bridge to the BSSNCtx-owned DendroDerivatives instances:
@@ -388,6 +394,10 @@ extern double BSSN_LAMBDA_F[2];
 /**@brief : parameters for eta_damping function */
 extern double BSSN_ETA_R0;
 extern double BSSN_ETA_POWER[2];
+
+// Sommerfeld rhs on the N nodes nearest each outer wall (1 = wall node only);
+// rhs_experimental.cpp only, pristine rhs.cpp ignores it
+extern unsigned int BSSN_SOMMERFELD_LAYERS;
 
 /**@brief : parameters for RIT eta_damping function */
 extern double RIT_ETA_OUTER;
