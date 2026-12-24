@@ -4,12 +4,12 @@ double a_spin = bssn::BH1.getBHSpin();
 // double a_spin = emda::EMDA_SINGLE_BH_SPIN ;
 double rbar;
 double cyl_rho_bar;
-double xbar            = xx;
-double ybar            = yy;
-double zbar            = zz;
+double xbar            = x;  // relative to the hole
+double ybar            = y;
+double zbar            = z;
 
-double cyl_rho_bar_sqr = xx * xx + yy * yy;
-double rbar_sqr        = cyl_rho_bar_sqr + zz * zz;
+double cyl_rho_bar_sqr = x * x + y * y;
+double rbar_sqr        = cyl_rho_bar_sqr + z * z;
 
 double cos_theta;
 double sin_theta;
