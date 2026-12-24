@@ -55,6 +55,13 @@ std::string recorded(unsigned int slot) {
     return cp.at("DENDRO_BSSN_MERGED_CHKPT_WRITTEN").get<bool>() ? "yes" : "no";
 }
 
+// the slot of the last normal checkpoint: they alternate, also at one step
+unsigned int newest() {
+    unsigned int slot = 9;
+    chkpt_read_latest(PREFIX, slot);
+    return slot;
+}
+
 void onRoot(const std::function<void()>& f) {
     MPI_Barrier(MPI_COMM_WORLD);
     if (!rank) f();
@@ -71,13 +78,14 @@ void checkBlocked(bssn::BSSNCtx& ctx, const std::string& blocked) {
 
     check(ctx.write_checkpt() == 0, "normal slot, " + blocked + " blocked");
     check(!bssn::BSSN_MERGED_CHKPT_WRITTEN, "not latched, " + blocked);
-    check(recorded(0) == "no", "slot 0 says not written, " + blocked);
+    check(recorded(newest()) == "no",
+          "the normal slot says not written, " + blocked);
 
     onRoot([&] { std::filesystem::remove(blocked); });
     check(ctx.write_checkpt() == 0, "normal slot, " + blocked + " writable");
     check(bssn::BSSN_MERGED_CHKPT_WRITTEN, "latched on retry, " + blocked);
     check(std::filesystem::is_regular_file(blocked), "written, " + blocked);
-    check(recorded(0) == "yes" && recorded(3) == "yes",
+    check(recorded(newest()) == "yes" && recorded(3) == "yes",
           "both slots say written, " + blocked);
 
     onRoot([&] { std::filesystem::remove(blocked); });

@@ -220,6 +220,47 @@ inline bool chkpt_resolve_step(char* out, size_t n, const std::string& prefix,
     return false;
 }
 
+/**@brief remove the slot's step file, which marks the slot whole, before its
+ * other files are overwritten: a write killed partway then leaves a slot that
+ * restore skips, not a mix of two steps. Collective over the writing ranks.
+ * @return false if the file is still there, so the slot must not be touched. */
+inline bool chkpt_withdraw_slot(const std::string& prefix, unsigned int slot,
+                                MPI_Comm comm) {
+    int rank, gone = 1;
+    MPI_Comm_rank(comm, &rank);
+    if (!rank) {
+        // the older name first: restore reads it only when the other is gone
+        for (const auto name :
+             {chkpt_fname_step_legacy_gpu, chkpt_fname_step}) {
+            char f[512];
+            std::error_code ec;
+            name(f, sizeof(f), prefix, slot);
+            if (std::filesystem::is_regular_file(f, ec) &&
+                !std::filesystem::remove(f, ec))
+                gone = 0;
+        }
+        if (!gone)
+            std::cout << "checkpoint slot " << slot
+                      << ": cannot remove the old step file" << std::endl;
+    }
+    MPI_Bcast(&gone, 1, MPI_INT, 0, comm);
+    return gone;
+}
+
+/**@brief which of slots 0 and 1 the next checkpoint goes to: never the one that
+ * was restored or written last, which is what a killed or failed write falls
+ * back on. Only the state of rank 0 counts, as ranks can be idle in between. */
+struct ChkptSlot {
+    int keep = -1;  // the newest whole slot, if known
+
+    unsigned int next(unsigned int step, unsigned int freq, MPI_Comm comm) {
+        unsigned int slot =
+            (keep == 0 || keep == 1) ? 1 - keep : (step / freq) % 2;
+        MPI_Bcast(&slot, 1, MPI_UNSIGNED, 0, comm);
+        return slot;
+    }
+};
+
 /**@brief same, for the per-rank .oct file. */
 inline bool chkpt_resolve_oct(char* out, size_t n, const std::string& prefix,
                               unsigned int slot, unsigned int rank) {

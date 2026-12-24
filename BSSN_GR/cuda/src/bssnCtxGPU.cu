@@ -629,7 +629,8 @@ int BSSNCtxGPU::write_checkpt() {
 
     // alternate slots; written after evolve(), so step is one past a multiple
     const unsigned int cpIndex =
-        (m_uiTinfo._m_uiStep / bssn::BSSN_CHECKPT_FREQ) % 2;
+        m_chkptSlot.next(m_uiTinfo._m_uiStep, bssn::BSSN_CHECKPT_FREQ,
+                         m_uiMesh->getMPICommunicator());
 
     const bool is_merged =
         ((bssn::BSSN_BH_LOC[0] - bssn::BSSN_BH_LOC[1]).abs() < 0.1);
@@ -672,10 +673,11 @@ int BSSNCtxGPU::write_checkpt() {
     int retGlobal = 0;
     par::Mpi_Allreduce(&ret, &retGlobal, 1, MPI_MAX,
                        m_uiMesh->getMPICommunicator());
-    if (retGlobal == 0)
+    if (retGlobal == 0) {
         chkpt_publish_latest(bssn::BSSN_CHKPT_FILE_PREFIX, cpIndex,
                              m_uiTinfo._m_uiStep, m_uiMesh->getMPIRank());
-    else if (!m_uiMesh->getMPIRank())
+        m_chkptSlot.keep = (int)cpIndex;
+    } else if (!m_uiMesh->getMPIRank())
         std::cout << RED << "[BSSNCtx] checkpoint slot " << cpIndex
                   << " failed to write; .latest still names the previous one"
                   << NRM << std::endl;
@@ -690,6 +692,10 @@ int BSSNCtxGPU::write_checkpt_to_slot(unsigned int cpIndex) {
     DendroScalar* eVar[BSSN_NUM_VARS];
     DVec& m_evar = m_var[VL::CPU_EV];
     m_evar.to_2d(eVar);
+
+    if (!chkpt_withdraw_slot(bssn::BSSN_CHKPT_FILE_PREFIX, cpIndex,
+                             m_uiMesh->getMPICommunicator()))
+        return 1;
 
     char fName[256];
     const ot::TreeNode* pNodes = &(*(m_uiMesh->getAllElements().begin() +
@@ -713,6 +719,12 @@ int BSSNCtxGPU::write_checkpt_to_slot(unsigned int cpIndex) {
     status |= io::checkpoint::writeVecToFile(
         fName, m_uiMesh, (const double**)eVar, bssn::BSSN_NUM_VARS);
 
+    // the GPU runs BHaHAHA too now, so it has AH state worth saving
+    const std::string aeh_chkpt_file = bssn::BSSN_CHKPT_FILE_PREFIX +
+                                       "_aeh_solver_checkpt-cp" +
+                                       std::to_string(cpIndex) + ".json";
+    status |= AEH::ah_bah->create_checkpoint(m_uiMesh, aeh_chkpt_file);
+
     // rank 0 writes the global min
     double locMinDet = m_dMinDetGt;
     GPUDevice::device_to_host<double>(&locMinDet, m_dptr_min_det, 1);
@@ -721,12 +733,18 @@ int BSSNCtxGPU::write_checkpt_to_slot(unsigned int cpIndex) {
     MPI_Allreduce(&locMinDet, &minDetGt, 1, MPI_DOUBLE, MPI_MIN,
                   m_uiMesh->getMPICommunicator());
 
-    if (!rank) {
+    // last, and only if every rank wrote its files: it marks the slot whole
+    int slotStatus = 0;
+    MPI_Allreduce(&status, &slotStatus, 1, MPI_INT, MPI_MAX,
+                  m_uiMesh->getMPICommunicator());
+    if (!rank && !slotStatus) {
         chkpt_fname_step(fName, sizeof(fName), bssn::BSSN_CHKPT_FILE_PREFIX,
                          cpIndex);
         std::cout << "[BSSNCtx] \t writing checkpoint file : " << fName
                   << std::endl;
-        std::ofstream outfile(fName);
+        // under another name until it is complete
+        const std::string tmpName = std::string(fName) + ".tmp";
+        std::ofstream outfile(tmpName);
         if (!outfile) {
             std::cout << fName << " file open failed " << std::endl;
             status = 1;
@@ -772,17 +790,14 @@ int BSSNCtxGPU::write_checkpt_to_slot(unsigned int cpIndex) {
 
         outfile << std::setw(4) << checkPoint << std::endl;
         outfile.close();
+        std::error_code ec;
+        if (outfile) std::filesystem::rename(tmpName, fName, ec);
+        if (ec) outfile.setstate(std::ios::failbit);
         if (!outfile) {
             std::cout << fName << " file write failed " << std::endl;
             status = 1;
         }
     }
-
-    // the GPU runs BHaHAHA too now, so it has AH state worth saving
-    const std::string aeh_chkpt_file = bssn::BSSN_CHKPT_FILE_PREFIX +
-                                       "_aeh_solver_checkpt-cp" +
-                                       std::to_string(cpIndex) + ".json";
-    AEH::ah_bah->create_checkpoint(m_uiMesh, aeh_chkpt_file);
 
     return status;
 }
@@ -1174,6 +1189,8 @@ int BSSNCtxGPU::restore_checkpt() {
         (bssn::min_domain_width() *
          ((1u << (m_uiMaxDepth - lmax)) / ((double)bssn::BSSN_ELE_ORDER)) /
          ((double)(1u << (m_uiMaxDepth))));
+
+    m_chkptSlot.keep = (int)restoreFileIndex;
 
     // mirrors the CPU restore
     const std::string aeh_chkpt_file =

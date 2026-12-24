@@ -1252,7 +1252,8 @@ int BSSNCtx::write_checkpt() {
     // every other checkpoint index should be 0 or 1, this allows "alternate"
     // file writing
     const unsigned int cpIndex =
-        (m_uiTinfo._m_uiStep / bssn::BSSN_CHECKPT_FREQ) % 2;
+        m_chkptSlot.next(m_uiTinfo._m_uiStep, bssn::BSSN_CHECKPT_FREQ,
+                         m_uiMesh->getMPICommunicator());
 
     const bool is_merged =
         ((bssn::BSSN_BH_LOC[0] - bssn::BSSN_BH_LOC[1]).abs() < 0.1);
@@ -1301,10 +1302,11 @@ int BSSNCtx::write_checkpt() {
     int retGlobal = 0;
     par::Mpi_Allreduce(&ret, &retGlobal, 1, MPI_MAX,
                        m_uiMesh->getMPICommunicator());
-    if (retGlobal == 0)
+    if (retGlobal == 0) {
         chkpt_publish_latest(bssn::BSSN_CHKPT_FILE_PREFIX, cpIndex,
                              m_uiTinfo._m_uiStep, m_uiMesh->getMPIRank());
-    else if (!m_uiMesh->getMPIRank())
+        m_chkptSlot.keep = (int)cpIndex;
+    } else if (!m_uiMesh->getMPIRank())
         std::cout << RED << "[BSSNCtx] checkpoint slot " << cpIndex
                   << " failed to write; .latest still names the previous one"
                   << NRM << std::endl;
@@ -1323,6 +1325,10 @@ int BSSNCtx::write_checkpt_to_slot(unsigned int cpIndex) {
     DendroScalar* eVar[BSSN_NUM_VARS];
     DVec& m_evar = m_var[VL::CPU_EV];
     m_evar.to_2d(eVar);
+
+    if (!chkpt_withdraw_slot(bssn::BSSN_CHKPT_FILE_PREFIX, cpIndex,
+                             m_uiMesh->getMPICommunicator()))
+        return 1;
 
     char fName[256];
     const ot::TreeNode* pNodes = &(*(m_uiMesh->getAllElements().begin() +
@@ -1345,6 +1351,13 @@ int BSSNCtx::write_checkpt_to_slot(unsigned int cpIndex) {
         std::cout << "   ...Finished writing the octree checkpoints!"
                   << std::endl;
 
+    if (!rank) std::cout << "Now checkpointing the AEH solver..." << std::endl;
+    std::string aeh_chkpt_file = bssn::BSSN_CHKPT_FILE_PREFIX +
+                                 "_aeh_solver_checkpt-cp" +
+                                 std::to_string(cpIndex) + ".json";
+
+    status |= AEH::ah_bah->create_checkpoint(m_uiMesh, aeh_chkpt_file);
+
     // rank 0 writes the global min
     double minDetGt = m_dMinDetGt;
     MPI_Allreduce(&m_dMinDetGt, &minDetGt, 1, MPI_DOUBLE, MPI_MIN,
@@ -1352,14 +1365,19 @@ int BSSNCtx::write_checkpt_to_slot(unsigned int cpIndex) {
 
     dendro::logger::debug(
         "Now writing json checkpoint file with current status");
-    if (!rank) {
+    // last, and only if every rank wrote its files: it marks the slot whole
+    int slotStatus = 0;
+    MPI_Allreduce(&status, &slotStatus, 1, MPI_INT, MPI_MAX,
+                  m_uiMesh->getMPICommunicator());
+    if (!rank && !slotStatus) {
         chkpt_fname_step(fName, sizeof(fName), bssn::BSSN_CHKPT_FILE_PREFIX,
                          cpIndex);
         std::cout << "[BSSNCtx] \t writing checkpoint file : " << fName
                   << std::endl;
-        std::ofstream outfile(fName);
+        // under another name until it is complete
+        const std::string tmpName = std::string(fName) + ".tmp";
+        std::ofstream outfile(tmpName);
         if (!outfile) {
-            // no early return: the AEH checkpoint below is collective
             std::cout << fName << " file open failed " << std::endl;
             status = 1;
         }
@@ -1404,6 +1422,9 @@ int BSSNCtx::write_checkpt_to_slot(unsigned int cpIndex) {
 
         outfile << std::setw(4) << checkPoint << std::endl;
         outfile.close();
+        std::error_code ec;
+        if (outfile) std::filesystem::rename(tmpName, fName, ec);
+        if (ec) outfile.setstate(std::ios::failbit);
         if (!outfile) {
             std::cout << fName << " file write failed " << std::endl;
             status = 1;
@@ -1411,15 +1432,7 @@ int BSSNCtx::write_checkpt_to_slot(unsigned int cpIndex) {
 
         std::cout << "   ...Finished writing the plain-text checkpoint!"
                   << std::endl;
-
-        std::cout << "Now checkpointing the AEH solver..." << std::endl;
     }
-
-    std::string aeh_chkpt_file = bssn::BSSN_CHKPT_FILE_PREFIX +
-                                 "_aeh_solver_checkpt-cp" +
-                                 std::to_string(cpIndex) + ".json";
-
-    status |= AEH::ah_bah->create_checkpoint(m_uiMesh, aeh_chkpt_file);
 
     if (!rank) {
         std::cout << "Finished AEH solver checkpoint!" << std::endl;
@@ -1882,6 +1895,8 @@ int BSSNCtx::restore_checkpt() {
     if (!rank) {
         std::cout << "Now restoring AEH solver from checkpoint..." << std::endl;
     }
+    m_chkptSlot.keep           = (int)restoreFileIndex;
+
     std::string aeh_chkpt_file = bssn::BSSN_CHKPT_FILE_PREFIX +
                                  "_aeh_solver_checkpt-cp" +
                                  std::to_string(restoreFileIndex) + ".json";
