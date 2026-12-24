@@ -1746,16 +1746,21 @@ double computeWTolDCoords(double x, double y, double z, double* hx) {
     const unsigned int eleOrder = bssn::BSSN_ELE_ORDER;
     // current simulation time
     const double T_CURRENT      = bssn::BSSN_CURRENT_RK_COORD_TIME;
+    // measure distances from the element's center: from the corner (x, y, z),
+    // elements that mirror each other get different tolerances
+    Point grid_p(x + 0.5 * eleOrder * hx[0], y + 0.5 * eleOrder * hx[1],
+                 z + 0.5 * eleOrder * hx[2]);
     // radius (from the center of the grid)
-    const double r              = sqrt(x * x + y * y + z * z);
+    const double r     = grid_p.abs();
     // distance between the BHs
     const double dbh = (bssn::BSSN_BH_LOC[0] - bssn::BSSN_BH_LOC[1]).abs();
-    // set up grid point for relative distances to each BH
-    Point grid_p(x, y, z);
     // distance from BH0
     const double dbh0 = (grid_p - bssn::BSSN_BH_LOC[0]).abs();
     // distance from BH1
     const double dbh1 = (grid_p - bssn::BSSN_BH_LOC[1]).abs();
+
+    // from the center to the corners: no point of the element is farther
+    const double reach = 0.5 * eleOrder * Point(hx[0], hx[1], hx[2]).abs();
 
     if (bssn::BSSN_USE_WAVELET_TOL_FUNCTION == 1) {
         const double tolMax = bssn::BSSN_WAVELET_TOL_MAX;
@@ -1770,7 +1775,7 @@ double computeWTolDCoords(double x, double y, double z, double* hx) {
 
 #ifdef BSSN_EXTRACT_GRAVITATIONAL_WAVES
         if (dbh < 0.1) {
-            if ((dbh0 > R_MAX) && (dbh1 > R_MAX)) {
+            if ((dbh0 - reach > R_MAX) && (dbh1 - reach > R_MAX)) {
                 if (r < (GW::BSSN_GW_RADAII[GW::BSSN_GW_NUM_RADAII - 1] + 10))
                     return BSSN_GW_REFINE_WTOL;
                 else
@@ -1809,8 +1814,8 @@ double computeWTolDCoords(double x, double y, double z, double* hx) {
             }
 
         } else {
-            if ((dbh0 > R_MAX) &&
-                (dbh1 >
+            if ((dbh0 - reach > R_MAX) &&
+                (dbh1 - reach >
                  R_MAX))  // no need to check individual points in the element
                 return tolMax;
             else {
@@ -1857,8 +1862,8 @@ double computeWTolDCoords(double x, double y, double z, double* hx) {
         }
 
 #else
-        if ((dbh0 > R_MAX) &&
-            (dbh1 >
+        if ((dbh0 - reach > R_MAX) &&
+            (dbh1 - reach >
              R_MAX))  // no need to check individual points in the element
             return tolMax;
         else {
@@ -2025,7 +2030,6 @@ double computeWTolDCoords(double x, double y, double z, double* hx) {
         }
 
     } else if (bssn::BSSN_USE_WAVELET_TOL_FUNCTION == 5) {
-        Point grid_p(x, y, z);
         const double d1      = (grid_p - bssn::BSSN_BH_LOC[0]).abs();
         const double d2      = (grid_p - bssn::BSSN_BH_LOC[1]).abs();
         const double m1      = bssn::BSSN_BH1_MASS;

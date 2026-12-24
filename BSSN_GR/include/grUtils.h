@@ -216,10 +216,9 @@ double computeWTol(double x, double y, double z, double tol_min);
  * @brief Compute the wavelet tolerance as a function of space (uses actual
  * domain coordinates not octree coordinates)
  *
- * @param x : x coord.
- * @param y : y coord
- * @param z : z coord
- * @param hx : resolution in x,y,z
+ * @param x, y, z : the element's lower corner; distances are taken from its
+ * center
+ * @param hx : grid spacing of the element in x,y,z
  * @return double
  */
 double computeWTolDCoords(double x, double y, double z, double* hx);
