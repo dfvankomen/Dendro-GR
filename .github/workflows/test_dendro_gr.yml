@@ -56,6 +56,12 @@ jobs:
             echo "bssnSolver exited 0 without running"; exit 1
           fi
           grep "Not starting solver, ts_mode needs to be set to 1" ts_mode.log
+      # its own build: the target exists only with the hybrid OpenMP path
+      - name: The RK update inside the RHS matches the plain stage loop
+        run: |
+          cmake -S . -B ${{github.workspace}}/build-hyb -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DDENDRO_HYBRID_OMP=ON
+          cmake --build ${{github.workspace}}/build-hyb --parallel $(nproc) --config ${{env.BUILD_TYPE}} --target testRkUpdateInRhs
+          cd ${{github.workspace}}/build-hyb/BSSN_GR ; OMP_NUM_THREADS=2 mpirun --oversubscribe -np 2 ./testRkUpdateInRhs ../../BSSN_GR/pars/q1.tinytest.par.toml
       - name: The parameter dump reads back to the same run
         run: |
           cmake --build ${{github.workspace}}/build --parallel $(nproc) --config ${{env.BUILD_TYPE}} --target testParamDump
