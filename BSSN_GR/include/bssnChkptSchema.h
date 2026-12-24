@@ -247,20 +247,6 @@ inline bool chkpt_withdraw_slot(const std::string& prefix, unsigned int slot,
     return gone;
 }
 
-/**@brief which of slots 0 and 1 the next checkpoint goes to: never the one that
- * was restored or written last, which is what a killed or failed write falls
- * back on. Only the state of rank 0 counts, as ranks can be idle in between. */
-struct ChkptSlot {
-    int keep = -1;  // the newest whole slot, if known
-
-    unsigned int next(unsigned int step, unsigned int freq, MPI_Comm comm) {
-        unsigned int slot =
-            (keep == 0 || keep == 1) ? 1 - keep : (step / freq) % 2;
-        MPI_Bcast(&slot, 1, MPI_UNSIGNED, 0, comm);
-        return slot;
-    }
-};
-
 /**@brief same, for the per-rank .oct file. */
 inline bool chkpt_resolve_oct(char* out, size_t n, const std::string& prefix,
                               unsigned int slot, unsigned int rank) {
@@ -333,6 +319,35 @@ inline bool chkpt_read_latest(const std::string& prefix, unsigned int& slot) {
     slot = (unsigned int)s;
     return true;
 }
+
+/**@brief which of slots 0 and 1 the next checkpoint goes to: never the one that
+ * was restored or written last, which is what a killed or failed write falls
+ * back on. Unknown (new run, or restored from slot 3): never the only one with
+ * a step file, nor the one .latest names. Only the state of rank 0 counts, as
+ * ranks can be idle in between. */
+struct ChkptSlot {
+    int keep = -1;  // the newest whole slot, if known
+
+    unsigned int next(const std::string& prefix, unsigned int step,
+                      unsigned int freq, MPI_Comm comm) {
+        int rank;
+        MPI_Comm_rank(comm, &rank);
+        unsigned int slot =
+            (keep == 0 || keep == 1) ? 1 - keep : (step / freq) % 2;
+        if (!rank && keep != 0 && keep != 1) {
+            char f[512];
+            const bool mine = chkpt_resolve_step(f, sizeof(f), prefix, slot);
+            const bool other =
+                chkpt_resolve_step(f, sizeof(f), prefix, 1 - slot);
+            unsigned int latest = 0;
+            if (mine && (!other ||
+                         (chkpt_read_latest(prefix, latest) && latest == slot)))
+                slot = 1 - slot;
+        }
+        MPI_Bcast(&slot, 1, MPI_UNSIGNED, 0, comm);
+        return slot;
+    }
+};
 
 /**@brief true if this rank's .oct and .var for the slot are as long as their
  * own headers say, i.e. not the short files a failed write leaves behind. */

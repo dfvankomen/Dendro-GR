@@ -629,7 +629,8 @@ int BSSNCtxGPU::write_checkpt() {
 
     // alternate slots; written after evolve(), so step is one past a multiple
     const unsigned int cpIndex =
-        m_chkptSlot.next(m_uiTinfo._m_uiStep, bssn::BSSN_CHECKPT_FREQ,
+        m_chkptSlot.next(bssn::BSSN_CHKPT_FILE_PREFIX, m_uiTinfo._m_uiStep,
+                         bssn::BSSN_CHECKPT_FREQ,
                          m_uiMesh->getMPICommunicator());
 
     const bool is_merged =
@@ -650,8 +651,7 @@ int BSSNCtxGPU::write_checkpt() {
         bssn::BSSN_MERGED_CHKPT_WRITTEN = true;
         int snapshot = write_checkpt_to_slot(3);
 
-        // a failed write unlatches every rank, so the next checkpoint retries.
-        // FIXME: a failed AEH file still latches; its status is dropped
+        // a failed write unlatches every rank, so the next checkpoint retries
         int snapshotGlobal = 0;
         par::Mpi_Allreduce(&snapshot, &snapshotGlobal, 1, MPI_MAX,
                            m_uiMesh->getMPICommunicator());

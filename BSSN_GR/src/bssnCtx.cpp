@@ -1252,7 +1252,8 @@ int BSSNCtx::write_checkpt() {
     // every other checkpoint index should be 0 or 1, this allows "alternate"
     // file writing
     const unsigned int cpIndex =
-        m_chkptSlot.next(m_uiTinfo._m_uiStep, bssn::BSSN_CHECKPT_FREQ,
+        m_chkptSlot.next(bssn::BSSN_CHKPT_FILE_PREFIX, m_uiTinfo._m_uiStep,
+                         bssn::BSSN_CHECKPT_FREQ,
                          m_uiMesh->getMPICommunicator());
 
     const bool is_merged =
