@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "TwoPunctures.h"
+#include "bssnChkptSchema.h"
 #include "bssn_constraints.h"
 #include "bssn_kernels.cuh"
 #include "bssnrhs_evar_derivs.cuh"
@@ -83,6 +84,9 @@ class BSSNCtxGPU : public ts::Ctx<BSSNCtxGPU, DendroScalar, unsigned int> {
     double_t m_dMergeTime       = std::numeric_limits<double_t>::max();
     uint32_t m_uiMergeStep      = std::numeric_limits<uint32_t>::max();
     bool m_bIsBHMerged          = false;
+
+    // where the next checkpoint goes
+    ChkptSlot m_chkptSlot;
 
     bool m_bConstraintsComputed = false;
 

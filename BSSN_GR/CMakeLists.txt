@@ -296,6 +296,8 @@ bssn_add_executable(testBlockAdaptiveOctree src/testBlockAdaptiveOctree.cpp)
 bssn_add_executable(testParamDump src/testParamDump.cpp)
 # takes a par file, writes checkpoints in the working directory; needs MPI ranks
 bssn_add_executable(testMergerCheckpoint src/testMergerCheckpoint.cpp src/bssnAEH.cpp src/bssnCtx.cpp)
+# takes a par file, writes checkpoints in the working directory; exits nonzero on fail
+bssn_add_executable(testCheckpointWithdraw src/testCheckpointWithdraw.cpp src/bssnAEH.cpp src/bssnCtx.cpp)
 # negative values for unsigned par keys are rejected; exits nonzero on fail
 bssn_add_executable(testNegativeUnsigned src/testNegativeUnsigned.cpp)
 # Strong/weak scaling benchmark: a few RK steps, no remesh, no IO; emits the

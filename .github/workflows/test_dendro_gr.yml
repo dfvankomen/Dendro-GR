@@ -56,6 +56,10 @@ jobs:
         run: |
           cmake --build ${{github.workspace}}/build --parallel $(nproc) --config ${{env.BUILD_TYPE}} --target testParamDump
           cd ${{github.workspace}}/build/BSSN_GR ; ./testParamDump ../../BSSN_GR/pars/q1.tinytest.par.toml
+      - name: A killed checkpoint write does not restore a mix of two steps
+        run: |
+          cmake --build ${{github.workspace}}/build --parallel $(nproc) --config ${{env.BUILD_TYPE}} --target testCheckpointWithdraw
+          cd ${{github.workspace}}/build/BSSN_GR ; mpirun -np 2 ./testCheckpointWithdraw ../../BSSN_GR/pars/q1.tinytest.par.toml
       - name: Kerr initial data matches the exact solution
         run: |
           cmake --build ${{github.workspace}}/build --parallel $(nproc) --config ${{env.BUILD_TYPE}} --target testKerrData
