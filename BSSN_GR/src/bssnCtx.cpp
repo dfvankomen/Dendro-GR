@@ -2062,9 +2062,14 @@ bool BSSNCtx::is_remesh() {
     DVec& m_evar     = m_var[VL::CPU_EV];
     DVec& m_evar_unz = m_var[VL::CPU_EV_UZ_IN];
 
-    // BH_LOC refines on the BH positions alone
-    if (bssn::BSSN_REFINEMENT_MODE != bssn::RefinementMode::BH_LOC)
+    // BH_LOC refines on the BH positions alone, but the grid transfer that
+    // follows reads the ghost nodes, which the unzip otherwise fills
+    if (bssn::BSSN_REFINEMENT_MODE != bssn::RefinementMode::BH_LOC) {
         this->unzip(m_evar, m_evar_unz, bssn::BSSN_ASYNC_COMM_K);
+    } else if (m_uiMesh->isActive()) {
+        m_uiMesh->readFromGhostBegin(m_evar.get_vec_ptr(), m_evar.get_dof());
+        m_uiMesh->readFromGhostEnd(m_evar.get_vec_ptr(), m_evar.get_dof());
+    }
 
     DendroScalar* unzipVar[BSSN_NUM_VARS];
     m_evar_unz.to_2d(unzipVar);

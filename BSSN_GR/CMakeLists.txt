@@ -288,6 +288,8 @@ bssn_add_executable(checkDerivs src/checkDerivatives.cpp)
 bssn_add_executable(testBssnRhs src/testBssnRhs.cpp)
 # takes a par file, writes and restores checkpoints in the working directory
 bssn_add_executable(testRestoreNoHistory src/testRestoreNoHistory.cpp src/bssnAEH.cpp src/bssnCtx.cpp)
+# takes a par file; needs 2 or more MPI ranks; exits nonzero on fail
+bssn_add_executable(testRemeshGhosts src/testRemeshGhosts.cpp src/bssnAEH.cpp src/bssnCtx.cpp)
 # exits nonzero on fail
 bssn_add_executable(testKerrData src/testKerrData.cpp)
 # extents of the block-adaptive initial octree; exits nonzero on fail
