@@ -241,6 +241,11 @@ class BSSNCtx : public ts::Ctx<BSSNCtx, DendroScalar, unsigned int> {
     int rk_combine(unsigned int n, const DendroScalar* cf,
                    const DVec* const* src, DVec& y);
 
+    /** @brief: see ts::Ctx; on with BSSN_RK_UPDATE_IN_RHS. */
+    bool rk_step_in_rhs(unsigned int ns, const DendroScalar* a,
+                        const DendroScalar* b, const DendroScalar* t, DVec& y,
+                        DVec& stage, DVec& sum);
+
     /** @brief: shared kernel for the two above, local nodes only.*/
     void rk_fused_enforce(const DendroScalar* base, unsigned int n,
                           const DendroScalar* cf, const DVec* const* src,
