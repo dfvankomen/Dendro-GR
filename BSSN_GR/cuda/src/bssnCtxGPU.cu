@@ -44,7 +44,7 @@ BSSNCtxGPU::BSSNCtxGPU(ot::Mesh* pMesh) : Ctx() {
         BSSN_NUM_VARS, true);
 
     m_uiTinfo._m_uiStep = 0;
-    m_uiTinfo._m_uiT    = 0;
+    m_uiTinfo._m_uiT    = bssn::BSSN_RK_TIME_BEGIN;
     m_uiTinfo._m_uiTb   = BSSN_RK_TIME_BEGIN;
     m_uiTinfo._m_uiTe   = BSSN_RK_TIME_END;
     m_uiTinfo._m_uiTh   = BSSN_RK45_TIME_STEP_SIZE;

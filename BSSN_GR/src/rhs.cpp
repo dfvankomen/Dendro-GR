@@ -335,6 +335,10 @@ void bssnrhs(double **unzipVarsRHS, const double **uZipVars,
       #pragma message("BSSN: using const eta damping")
       #include "bssneqs_eta_const_rochester_gauge.cpp"
     #endif
+    // this gauge does not evolve B, and the generated code leaves it unset
+    B_rhs0[pp] = 0.0;
+    B_rhs1[pp] = 0.0;
+    B_rhs2[pp] = 0.0;
   // else for USE_ROCHESTER_GAUGE
   #else
     #pragma message("BSSN: using standard gauge")

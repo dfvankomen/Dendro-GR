@@ -166,7 +166,7 @@ BSSNCtx::BSSNCtx(ot::Mesh* pMesh) : Ctx() {
         BSSN_CONSTRAINT_NUM_VARS, true);
 
     m_uiTinfo._m_uiStep = 0;
-    m_uiTinfo._m_uiT    = 0;
+    m_uiTinfo._m_uiT    = bssn::BSSN_RK_TIME_BEGIN;
     m_uiTinfo._m_uiTb   = bssn::BSSN_RK_TIME_BEGIN;
     m_uiTinfo._m_uiTe   = bssn::BSSN_RK_TIME_END;
     m_uiTinfo._m_uiTh   = bssn::BSSN_RK45_TIME_STEP_SIZE;

@@ -273,6 +273,15 @@ int main(int argc, char** argv) {
     editCheckpoint([](json& cp) { cp.erase(HISTORY_KEY); });
     checkRestore(0.0, "history absent");
 
+    bssn::BSSN_RK_TIME_BEGIN = 5.0;
+    withCtx([](Ctx& ctx) {
+        if (ctx.get_ts_info()._m_uiT == 5.0) return;
+        if (!rank)
+            std::cout << "FAIL a new run starts at t = "
+                      << ctx.get_ts_info()._m_uiT << ", not at 5" << std::endl;
+        failures++;
+    });
+
     if (!rank) {
         for (const auto& f : std::filesystem::directory_iterator("."))
             if (f.path().filename().string().rfind(PREFIX, 0) == 0)

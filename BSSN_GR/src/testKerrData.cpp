@@ -2,7 +2,7 @@
  * @brief kerrData() is the exact Kerr solution on both sides of the throat.
  * Oracle: the metric below in long double, with Gt^i = -d_j gt^ij by complex
  * steps. Catches an unsigned lapse root inside the throat, a NaN on it,
- * and wrong limits near the spin axis.
+ * wrong limits near the spin axis, and a hole left at the origin.
  * CITE: Brandt and Seidel 1996, arXiv:gr-qc/9601010 (quasi-isotropic radius);
  * Boyer and Lindquist 1967, doi:10.1063/1.1705193 (metric).
  */
@@ -93,15 +93,17 @@ Real exactGt(Real M, Real a, const Sample& p, int i) {
     return -div;
 }
 
-// error <= rel * |exact| + abs for every field, no NaN
+// error <= rel * |exact| + abs for every field, no NaN; pts are relative to
+// the hole
 void check(const char* group, double M, double a,
-           const std::vector<Sample>& pts, double rel, double abs) {
-    BH1          = BH(M, 0, 0, 0, 0, 0, 0, a, 0, 0);
+           const std::vector<Sample>& pts, double rel, double abs,
+           const Sample& hole = {0, 0, 0}) {
+    BH1          = BH(M, hole.x, hole.y, hole.z, 0, 0, 0, a, 0, 0);
     double worst = 0;
     int bad      = 0;
     for (const Sample& p : pts) {
         double u[BSSN_NUM_VARS] = {};
-        kerrData(p.x, p.y, p.z, u);
+        kerrData(hole.x + p.x, hole.y + p.y, hole.z + p.z, u);
 
         const Kerr<Real> k(M, a, p.x, p.y, p.z);
         const Real beta_phi = -2 * k.M * k.a * k.r / k.A;
@@ -157,6 +159,8 @@ int main() {
         check("outside", M, a,
               {{0.9, -0.5, 1.4}, {-2, 1.5, -3}, {6, 0.3, 0}, {0, 0, 1.7}},
               1e-11, 1e-14);
+        check("off center", M, a, {{0.9, -0.5, 1.4}, {-2, 1.5, -3}}, 1e-11,
+              1e-14, {3, -2, 0.5});
         check("inside", M, a,
               {{0.1, 0.15, -0.2}, {0.05, -0.08, 0.1}, {-0.02, 0.01, 0.03}},
               1e-11, 1e-14);
