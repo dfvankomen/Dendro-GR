@@ -310,6 +310,10 @@ void deallocate_bssn_deriv_workspace();
  * never set OMP_SCHEDULE (e.g. the scaling bench). */
 void set_rhs_omp_schedule();
 
+/**@brief aborts if BSSN_RK_UPDATE_IN_RHS is on and this run cannot use it.
+ * Every executable that steps a BSSNCtx calls it after readParamFile. */
+void check_rk_update_in_rhs(MPI_Comm comm);
+
 std::tuple<std::string, std::string, std::string> encode_bh_locs(
     const std::vector<std::pair<Point, Point>>& bh_history,
     const std::vector<double>& bh_times);

@@ -283,27 +283,7 @@ int main(int argc, char** argv) {
     }
 #endif
 
-    if (bssn::BSSN_RK_UPDATE_IN_RHS) {
-#if defined(DENDRO_HYBRID_OMP) && defined(DENDRO_ZIP_PLAN) && \
-    defined(BSSN_RK_FUSE) && !defined(BSSN_ENABLE_CUDA)
-        const bool ok = (RKType)bssn::BSSN_RK_TYPE == RKType::RK4 &&
-                        bssn::BSSN_HYBRID_RHS_SCHEDULE != "balanced";
-#else
-        const bool ok = false;
-#endif
-        if (!ok) {
-            if (!rank)
-                std::cerr << RED
-                          << "Error[parameter file]: BSSN_RK_UPDATE_IN_RHS "
-                             "needs BSSN_RK_TYPE RK4, a "
-                             "BSSN_HYBRID_RHS_SCHEDULE other than "
-                             "\"balanced\", and a CPU build with "
-                             "DENDRO_HYBRID_OMP, DENDRO_ZIP_PLAN and "
-                             "BSSN_RK_FUSE"
-                          << NRM << std::endl;
-            MPI_Abort(comm, 1);
-        }
-    }
+    bssn::check_rk_update_in_rhs(comm);
 
 #if defined(DENDRO_HYBRID_OMP) && defined(_OPENMP)
     // Resolve the RHS block-loop schedule now that the parfile is parsed:

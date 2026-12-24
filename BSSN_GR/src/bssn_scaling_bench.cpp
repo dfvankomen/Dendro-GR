@@ -130,6 +130,7 @@ int main(int argc, char** argv) {
     // NUMA first-touch placement is established on the first allocation. Mirrors
     // the solver's post-readParamFile call. No-op unless DENDRO_HYBRID_OMP.
     bssn::set_rhs_omp_schedule();
+    bssn::check_rk_update_in_rhs(comm);
     _InitializeHcurve(bssn::BSSN_DIM);
     m_uiMaxDepth                   = bssn::BSSN_MAXDEPTH;
     bssn::BSSN_PROFILE_FILE_PREFIX = opt.prefix;
