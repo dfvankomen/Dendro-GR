@@ -169,6 +169,7 @@ std::vector<dendroderivs::DendroDerivatives*> BSSN_DERIVS_POOL;
 // Puncture-block explicit fallback (default ON, just the containing blocks).
 unsigned int BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS       = 1;
 double BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS              = 0.0;
+bool BSSN_ZIP_AVERAGE                                   = false;
 std::string BSSN_DERIV_PUNCTURE_FALLBACK_FIRST          = "auto";
 std::string BSSN_DERIV_PUNCTURE_FALLBACK_SECOND         = "auto";
 // Explicit 2nd derivs on physical-boundary (bflag != 0) blocks (default off).
@@ -542,6 +543,7 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
          bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS, UseInitialValue},
         {"BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS",
          bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS, UseInitialValue},
+        {"BSSN_ZIP_AVERAGE", bssn::BSSN_ZIP_AVERAGE, UseInitialValue},
         {"BSSN_DERIV_PUNCTURE_FALLBACK_FIRST",
          bssn::BSSN_DERIV_PUNCTURE_FALLBACK_FIRST, UseInitialValue},
         {"BSSN_DERIV_PUNCTURE_FALLBACK_SECOND",
@@ -1312,6 +1314,7 @@ void writeParamTOMLFile(const char* fName, MPI_Comm comm) {
              bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS},
             {"BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS",
              bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS},
+            {"BSSN_ZIP_AVERAGE", bssn::BSSN_ZIP_AVERAGE},
             {"BSSN_DERIV_PUNCTURE_FALLBACK_FIRST",
              bssn::BSSN_DERIV_PUNCTURE_FALLBACK_FIRST},
             {"BSSN_DERIV_PUNCTURE_FALLBACK_SECOND",

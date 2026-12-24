@@ -91,6 +91,7 @@ int main(int argc, char** argv) {
                             bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS, 5),
         Entry<double>("BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS",
                       bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS, 0.375),
+        Entry<bool>("BSSN_ZIP_AVERAGE", bssn::BSSN_ZIP_AVERAGE, true),
         Entry<Str>("BSSN_DERIV_PUNCTURE_FALLBACK_FIRST",
                    bssn::BSSN_DERIV_PUNCTURE_FALLBACK_FIRST, "E4"),
         Entry<Str>("BSSN_DERIV_PUNCTURE_FALLBACK_SECOND",

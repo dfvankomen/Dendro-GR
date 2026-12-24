@@ -172,6 +172,7 @@ BSSNCtx::BSSNCtx(ot::Mesh* pMesh) : Ctx() {
     m_uiTinfo._m_uiTh   = bssn::BSSN_RK45_TIME_STEP_SIZE;
 
     m_uiElementOrder    = bssn::BSSN_ELE_ORDER;
+    this->set_zip_average(bssn::BSSN_ZIP_AVERAGE);
 
     m_uiMinPt           = Point(bssn::BSSN_GRID_MIN_X, bssn::BSSN_GRID_MIN_Y,
                                 bssn::BSSN_GRID_MIN_Z);
