@@ -286,6 +286,8 @@ bssn_add_executable(bssnWAMRTest src/gr_wamr_test.cpp)
 bssn_add_executable(checkDerivs src/checkDerivatives.cpp)
 # exits nonzero on fail
 bssn_add_executable(testBssnRhs src/testBssnRhs.cpp)
+# Psi4 on the z axis against its neighbors; exits nonzero on fail
+bssn_add_executable(testPsi4Axis src/testPsi4Axis.cpp)
 # takes a par file, writes and restores checkpoints in the working directory
 bssn_add_executable(testRestoreNoHistory src/testRestoreNoHistory.cpp src/bssnAEH.cpp src/bssnCtx.cpp)
 # exits nonzero on fail

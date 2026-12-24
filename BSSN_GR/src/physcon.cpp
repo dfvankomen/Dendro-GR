@@ -146,9 +146,9 @@ void physical_constraints(double **uZipConVars, const double **uZipVars,
 
     // A wrapper claims the block only if its interior spans one whole vector, so
     // AVX-512 hands its narrow blocks down to the 4-wide path before scalar.
+    bool cascade_done = false;
 #if defined(BSSN_USE_CASCADE_CONSTRAINTS_AVX) || \
     defined(BSSN_USE_CASCADE_CONSTRAINTS_AVX512)
-    bool cascade_done = false;
 #if defined(BSSN_USE_CASCADE_CONSTRAINTS_AVX512)
 #include "physcon_cascade_ir_avx512_interior.inc.cpp"
     if (!cascade_done)
@@ -157,10 +157,9 @@ void physical_constraints(double **uZipConVars, const double **uZipVars,
 #include "physcon_cascade_ir_avx2_interior.inc.cpp"
 #endif
     PBH_RECORD(nx, cascade_done);
-    if (!cascade_done)
 #endif
-    {
-    // enforce hamiltonian and momentum constraints
+    // enforce hamiltonian and momentum constraints; the vector kernels leave
+    // psi4 = 0 on the z axis, so those points are always done here
     for (unsigned int k = PW; k < nz - PW; k++) {
         for (unsigned int j = PW; j < ny - PW; j++) {
 #ifdef BSSN_ENABLE_AVX
@@ -170,20 +169,26 @@ void physical_constraints(double **uZipConVars, const double **uZipVars,
 #endif
 #endif
             for (unsigned int i = PW; i < nx - PW; i++) {
-                const double x        = pmin[0] + i * hx;
+                double x              = pmin[0] + i * hx;
                 const double y        = pmin[1] + j * hy;
                 const double z        = pmin[2] + k * hz;
                 const unsigned int pp = i + nx * (j + ny * k);
 
+                const bool on_axis    = fabs(x) <= 1e-7 && fabs(y) <= 1e-7;
+                if (cascade_done && !on_axis) continue;
+                // phi, and with it the tetrad, has no value on the axis: take
+                // the phi = 0 frame there, which the wave extraction expects
+                if (on_axis) x = 1e-6 * hx;
+
 #include "physconeqs.cpp"
 
-                if (fabs(x) <= 1e-7 && fabs(y) <= 1e-7) {
+                // the origin has no radial direction either
+                if (on_axis && fabs(z) <= 1e-7) {
                     psi4_real[pp] = 0.0;
                     psi4_img[pp]  = 0.0;
                 }
             }
         }
-    }
     }
 
     for (unsigned int k = PW; k < nz - PW; k++) {
