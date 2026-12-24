@@ -314,14 +314,12 @@ static void refineFlagsPass(ot::Mesh* pMesh,
                          std::vector<double>& wCout, double* im1, double* im2) {
         for (unsigned int ele = blkList[b].getLocalElementBegin();
              ele < blkList[b].getLocalElementEnd(); ele++) {
-            const double oct_dx =
-                (1u << (m_uiMaxDepth - pNodes[ele].getLevel())) /
-                (double(eOrder));
+            const unsigned int sz =
+                1u << (m_uiMaxDepth - pNodes[ele].getLevel());
             Point oct_pt1(pNodes[ele].minX(), pNodes[ele].minY(),
                           pNodes[ele].minZ());
-            Point oct_pt2(pNodes[ele].minX() + oct_dx,
-                          pNodes[ele].minY() + oct_dx,
-                          pNodes[ele].minZ() + oct_dx);
+            Point oct_pt2(pNodes[ele].minX() + sz, pNodes[ele].minY() + sz,
+                          pNodes[ele].minZ() + sz);
             Point dpt1, dpt2;
             pMesh->octCoordToDomainCoord(oct_pt1, dpt1);
             pMesh->octCoordToDomainCoord(oct_pt2, dpt2);
@@ -335,9 +333,10 @@ static void refineFlagsPass(ot::Mesh* pMesh,
             ctx.level     = pNodes[ele].getLevel();
             ctx.isBdyOct  = pMesh->isBoundaryOctant(ele);
             ctx.domain_pt = dpt1;
-            ctx.hx[0]     = dxd.x();
-            ctx.hx[1]     = dxd.y();
-            ctx.hx[2]     = dxd.z();
+            // from the whole extent, which mirrored elements share to the bit
+            ctx.hx[0]     = dxd.x() / eOrder;
+            ctx.hx[1]     = dxd.y() / eOrder;
+            ctx.hx[2]     = dxd.z() / eOrder;
             ctx.wrefEl    = &wrefEl;
             ctx.eVecTmp   = eVecTmp;
             ctx.wCout     = &wCout;
