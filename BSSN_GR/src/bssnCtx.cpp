@@ -2042,6 +2042,126 @@ int BSSNCtx::rk_combine(unsigned int n, const DendroScalar* cf,
     rk_fused_enforce(y.get_vec_ptr(), n, cf, src, y);
     return 0;
 }
+
+bool BSSNCtx::rk_step_in_rhs(unsigned int ns, const DendroScalar* a,
+                             const DendroScalar* b, const DendroScalar* t,
+                             DVec& y, DVec& stage, DVec& sum) {
+#if defined(DENDRO_HYBRID_OMP) && defined(DENDRO_ZIP_PLAN) && \
+    !defined(BSSN_ENABLE_CUDA)
+    if (!bssn::BSSN_RK_UPDATE_IN_RHS) return false;
+
+    const std::vector<ot::Block>& blocks = m_uiMesh->getLocalBlockList();
+    const unsigned int nBlocks           = blocks.size();
+    std::vector<unsigned int> order;
+    const bool reorder =
+        ot::g_lpt_block_order &&
+        ot::computeLptBlockOrder(blocks.data(), nBlocks, order);
+    size_t maxBlock = 0;
+    for (const ot::Block& blk : blocks)
+        maxBlock = std::max(maxBlock, (size_t)blk.getAllocationSzX() *
+                                          blk.getAllocationSzY() *
+                                          blk.getAllocationSzZ());
+    m_uiMesh->prepareZipBlocks();
+
+    DendroScalar *yv[BSSN_NUM_VARS], *stagev[BSSN_NUM_VARS];
+    DendroScalar *sumv[BSSN_NUM_VARS], *unzipIn[BSSN_NUM_VARS];
+    DendroScalar* cons[BSSN_CONSTRAINT_NUM_VARS];
+    y.to_2d(yv);
+    stage.to_2d(stagev);
+    sum.to_2d(sumv);
+    m_var[VL::CPU_EV_UZ_IN].to_2d(unzipIn);
+    m_var[VL::CPU_CV_UZ_IN].to_2d(cons);
+
+    const Point ptMin(bssn::BSSN_COMPD_MIN[0], bssn::BSSN_COMPD_MIN[1],
+                      bssn::BSSN_COMPD_MIN[2]);
+    const Point ptMax(bssn::BSSN_COMPD_MAX[0], bssn::BSSN_COMPD_MAX[1],
+                      bssn::BSSN_COMPD_MAX[2]);
+    const unsigned int PW = bssn::BSSN_PADDING_WIDTH;
+
+    rk_stage_input(y, 0, nullptr, nullptr, stage);
+    for (unsigned int s = 0; s < ns; s++) {
+        bssn::timer::t_rkStep.start();
+        bssn::timer::t_unzip_sync.start();
+        this->unzip(stage, m_var[VL::CPU_EV_UZ_IN], bssn::BSSN_ASYNC_COMM_K);
+        bssn::timer::t_unzip_sync.stop();
+#ifdef __PROFILE_CTX__
+        this->m_uiCtxpt[ts::CTXPROFILE::RHS].start();
+#endif
+        // the sum starts from y and the last stage writes it back to y; in
+        // between y must stay, since every stage input starts from it
+        const bool last                = s + 1 == ns;
+        DendroScalar* const* sumIn     = s ? sumv : yv;
+        DendroScalar* const* sumOut    = last ? yv : sumv;
+        DendroScalar** toEnforce       = last ? yv : stagev;
+        const DendroScalar bs          = b[s];
+        const DendroScalar aNext       = last ? 0.0 : a[s + 1];
+        double minDet                  = m_dMinDetGt;
+#pragma omp parallel num_threads(bssn::BSSN_HYBRID_NTHREADS) \
+    reduction(min : minDet)
+        {
+            // one block of RHS output per thread, kept between steps
+            static thread_local std::vector<DendroScalar> k;
+            if (k.size() < maxBlock * BSSN_NUM_VARS)
+                k.resize(maxBlock * BSSN_NUM_VARS);
+#pragma omp for schedule(runtime)
+            for (unsigned int n = 0; n < nBlocks; n++) {
+                const unsigned int blk    = reorder ? order[n] : n;
+                const ot::Block& block    = blocks[blk];
+                const unsigned int offset = block.getOffset();
+                const unsigned int sz[3]  = {block.getAllocationSzX(),
+                                             block.getAllocationSzY(),
+                                             block.getAllocationSzZ()};
+                const size_t nPadded      = (size_t)sz[0] * sz[1] * sz[2];
+                const double dx           = block.computeDx(ptMin, ptMax);
+                const double dy           = block.computeDy(ptMin, ptMax);
+                const double dz           = block.computeDz(ptMin, ptMax);
+                const ot::TreeNode node   = block.getBlockNode();
+                const double lo[3]        = {GRIDX_TO_X(node.minX()) - PW * dx,
+                                             GRIDY_TO_Y(node.minY()) - PW * dy,
+                                             GRIDZ_TO_Z(node.minZ()) - PW * dz};
+                const double hi[3]        = {GRIDX_TO_X(node.maxX()) + PW * dx,
+                                             GRIDY_TO_Y(node.maxY()) + PW * dy,
+                                             GRIDZ_TO_Z(node.maxZ()) + PW * dz};
+
+                // bssnrhs writes at the block offset, so shift the base back
+                DendroScalar *kv[BSSN_NUM_VARS], *kBase[BSSN_NUM_VARS];
+                for (unsigned int v = 0; v < BSSN_NUM_VARS; v++) {
+                    kv[v]    = k.data() + v * nPadded;
+                    kBase[v] = reinterpret_cast<DendroScalar*>(
+                        reinterpret_cast<std::uintptr_t>(kv[v]) -
+                        offset * sizeof(DendroScalar));
+                }
+                bssnrhs(kBase, (const DendroScalar**)unzipIn, offset, lo, hi,
+                        sz, block.getBlkNodeFlag(), t[s],
+                        (const DendroScalar**)cons);
+
+                const DendroIntL* uz;
+                const unsigned int* cg;
+                const size_t nOwned = m_uiMesh->zipBlockPlan(blk, uz, cg);
+                for (unsigned int v = 0; v < BSSN_NUM_VARS; v++) {
+                    for (size_t i = 0; i < nOwned; i++) {
+                        const DendroScalar ki = kv[v][uz[i] - offset];
+                        if (!last)
+                            stagev[v][cg[i]] = yv[v][cg[i]] + aNext * ki;
+                        sumOut[v][cg[i]] = sumIn[v][cg[i]] + bs * ki;
+                    }
+                }
+                for (size_t i = 0; i < nOwned; i++)
+                    minDet = std::min(
+                        minDet, enforce_bssn_constraints(toEnforce, cg[i]));
+            }
+        }
+        m_dMinDetGt = minDet;
+#ifdef __PROFILE_CTX__
+        this->m_uiCtxpt[ts::CTXPROFILE::RHS].stop();
+#endif
+        bssn::timer::t_rkStep.stop();
+    }
+    return true;
+#else
+    return false;
+#endif
+}
 #endif
 
 bool BSSNCtx::is_remesh() {

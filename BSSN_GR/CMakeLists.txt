@@ -296,6 +296,11 @@ bssn_add_executable(testBlockAdaptiveOctree src/testBlockAdaptiveOctree.cpp)
 bssn_add_executable(testParamDump src/testParamDump.cpp)
 # takes a par file, writes checkpoints in the working directory; needs MPI ranks
 bssn_add_executable(testMergerCheckpoint src/testMergerCheckpoint.cpp src/bssnAEH.cpp src/bssnCtx.cpp)
+# the RK update inside the RHS matches the plain one; takes a par file with
+# BSSN_ID_TYPE 1, exits nonzero on fail
+if(BSSN_RK_FUSE AND DENDRO_HYBRID_OMP AND DENDRO_ZIP_PLAN AND NOT BSSN_ENABLE_CUDA)
+  bssn_add_executable(testRkUpdateInRhs src/testRkUpdateInRhs.cpp src/bssnAEH.cpp src/bssnCtx.cpp)
+endif()
 # negative values for unsigned par keys are rejected; exits nonzero on fail
 bssn_add_executable(testNegativeUnsigned src/testNegativeUnsigned.cpp)
 # Strong/weak scaling benchmark: a few RK steps, no remesh, no IO; emits the

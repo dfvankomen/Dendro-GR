@@ -502,6 +502,15 @@ extern unsigned int BSSN_HYBRID_NTHREADS;
  * env > dynamic,1. */
 extern std::string BSSN_HYBRID_RHS_SCHEDULE;
 
+/** @brief: do the RK4 update of each block inside the RHS block loop, while its
+ * RHS is in cache. Same scheme, so results differ by roundoff only. Needs RK4,
+ * DENDRO_HYBRID_OMP, DENDRO_ZIP_PLAN and BSSN_RK_FUSE, and an RHS schedule other
+ * than "balanced". The RHS timers then include the update and the zip, whose
+ * own timer stays zero.
+ * TODO: (DFVK) make this the default and drop the key once a production run used
+ * it.*/
+extern bool BSSN_RK_UPDATE_IN_RHS;
+
 /** @brief: Nyquist goal for nyquist-based refinement **/
 extern unsigned int BSSN_NYQUIST_M;
 

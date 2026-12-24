@@ -248,6 +248,7 @@ unsigned int BSSN_HYBRID_NTHREADS               = 1;
 // "" => honor OMP_SCHEDULE env / historical dynamic,1 default (bit-identical to
 // the old hardcoded schedule). See bssn::set_rhs_omp_schedule().
 std::string BSSN_HYBRID_RHS_SCHEDULE            = "";
+bool BSSN_RK_UPDATE_IN_RHS                      = false;
 
 ////    log file parameters    /////////////////////////////////////////
 // dendro log file output filename base
@@ -617,6 +618,8 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
         // lambda and xi are added later
         {"BSSN_ELE_ORDER", bssn::BSSN_ELE_ORDER, UseInitialValue},
         {"BSSN_HYBRID_RHS_SCHEDULE", bssn::BSSN_HYBRID_RHS_SCHEDULE,
+         UseInitialValue},
+        {"BSSN_RK_UPDATE_IN_RHS", bssn::BSSN_RK_UPDATE_IN_RHS,
          UseInitialValue},
         {"BSSN_CFL_FACTOR", bssn::BSSN_CFL_FACTOR, UseInitialValue},
         {"BSSN_VTU_Z_SLICE_ONLY", bssn::BSSN_VTU_Z_SLICE_ONLY, UseInitialValue},
@@ -1280,6 +1283,7 @@ void writeParamTOMLFile(const char* fName, MPI_Comm comm) {
             {"KO_DISS_SIGMA", bssn::KO_DISS_SIGMA},
             {"BSSN_NOISE_AMP", bssn::BSSN_NOISE_AMP},
             {"BSSN_HYBRID_RHS_SCHEDULE", bssn::BSSN_HYBRID_RHS_SCHEDULE},
+            {"BSSN_RK_UPDATE_IN_RHS", bssn::BSSN_RK_UPDATE_IN_RHS},
 #ifdef DENDRO_USE_NEW_DERIVS
             {"BSSN_DERIVTYPE_FIRST", bssn::BSSN_DERIVTYPE_FIRST},
             {"BSSN_DERIVTYPE_SECOND", bssn::BSSN_DERIVTYPE_SECOND},

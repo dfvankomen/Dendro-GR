@@ -58,6 +58,8 @@ int main(int argc, char** argv) {
         Entry<double>("BSSN_NOISE_AMP", bssn::BSSN_NOISE_AMP, 0.125),
         Entry<Str>("BSSN_HYBRID_RHS_SCHEDULE", bssn::BSSN_HYBRID_RHS_SCHEDULE,
                    "static,4"),
+        Entry<bool>("BSSN_RK_UPDATE_IN_RHS", bssn::BSSN_RK_UPDATE_IN_RHS,
+                    true),
         Entry<Inds>("BSSN_TERMINAL_OUTPUT_EVOL_INDICES",
                     bssn::BSSN_TERMINAL_OUTPUT_EVOL_INDICES, Inds{0, 7}),
         Entry<Inds>("BSSN_TERMINAL_OUTPUT_CONST_INDICES",
