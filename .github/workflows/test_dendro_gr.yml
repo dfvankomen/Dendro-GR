@@ -65,6 +65,12 @@ jobs:
         run: |
           cmake --build ${{github.workspace}}/build --parallel $(nproc) --config ${{env.BUILD_TYPE}} --target testBssnRhs checkDerivs
           cd ${{github.workspace}}/build/BSSN_GR ; ./testBssnRhs ; mpirun -np 2 ./checkDerivs 8 1e-7 0.1 6 1.5e-4
+      # the Rochester kernels are compiled only with SSL_HD off
+      - name: Every RHS is set in the Rochester gauge
+        run: |
+          cmake -S . -B ${{github.workspace}}/build-rochester -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DBSSN_GAUGE_ROCHESTER=ON -DBSSN_ENABLE_SSL_HD=OFF
+          cmake --build ${{github.workspace}}/build-rochester --parallel $(nproc) --config ${{env.BUILD_TYPE}} --target testBssnRhs
+          ${{github.workspace}}/build-rochester/BSSN_GR/testBssnRhs
       - name: A negative value for an unsigned par key is rejected
         run: |
           cmake --build ${{github.workspace}}/build --parallel $(nproc) --config ${{env.BUILD_TYPE}} --target testNegativeUnsigned

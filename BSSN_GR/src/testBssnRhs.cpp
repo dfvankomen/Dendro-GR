@@ -83,6 +83,7 @@ struct Block {
     }
 };
 
+#ifdef BSSN_ENABLE_SSL_HD
 // largest difference between chi's right-hand side on a block twice as coarse
 // in x and on the same block with x and y swapped
 double axisSwapError() {
@@ -123,6 +124,8 @@ double axisSwapError() {
     return size > 1e-3 ? worst : HUGE_VAL;  // the damping must act
 }
 
+#endif
+
 void setUpDerivatives() {
     static std::vector<double> workspace;
     const unsigned int n        = 2 * BSSN_ELE_ORDER + 1;
@@ -156,7 +159,9 @@ int main(int argc, char** argv) {
         check(what, flat.largest(), tol);
     }
 
+#ifdef BSSN_ENABLE_SSL_HD  // the other kernels have no constraint damping
     check("constraint damping, axes swapped", axisSwapError(), tol);
+#endif
 
     printf("%d checks, %d failed\n", checks, failures);
     MPI_Finalize();
