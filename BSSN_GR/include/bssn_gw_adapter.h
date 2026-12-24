@@ -20,6 +20,10 @@
 #include "gw_extract.h"
 #include "parameters.h"
 
+// physcon.cpp stores psi4 on the z axis in the phi = 0 frame; a dendrolib
+// without this name reads that worse than the zero it replaced
+using dendro_gr::axisPhase;
+
 namespace bssn {
 
 /**
