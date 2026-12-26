@@ -169,6 +169,7 @@ std::vector<dendroderivs::DendroDerivatives*> BSSN_DERIVS_POOL;
 // Puncture-block explicit fallback (default ON, just the containing blocks).
 unsigned int BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS       = 1;
 double BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS              = 0.0;
+bool BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT             = false;
 bool BSSN_ZIP_AVERAGE                                   = false;
 std::string BSSN_DERIV_PUNCTURE_FALLBACK_FIRST          = "auto";
 std::string BSSN_DERIV_PUNCTURE_FALLBACK_SECOND         = "auto";
@@ -543,6 +544,8 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
          bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS, UseInitialValue},
         {"BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS",
          bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS, UseInitialValue},
+        {"BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT",
+         bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT, UseInitialValue},
         {"BSSN_ZIP_AVERAGE", bssn::BSSN_ZIP_AVERAGE, UseInitialValue},
         {"BSSN_DERIV_PUNCTURE_FALLBACK_FIRST",
          bssn::BSSN_DERIV_PUNCTURE_FALLBACK_FIRST, UseInitialValue},
@@ -972,6 +975,21 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
     if (!(BSSN_CONSTRAINT_FAR_R >= 0.0) || std::isinf(BSSN_CONSTRAINT_FAR_R))
         throw std::runtime_error(
             "BSSN_CONSTRAINT_FAR_R must be finite and nonnegative");
+#ifdef DENDRO_USE_NEW_DERIVS
+    if (BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT &&
+        !(BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS > 0.0))
+        throw std::runtime_error(
+            "BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT needs "
+            "BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS > 0");
+#if defined(BSSN_USE_CASCADE_AVX512_FUSED) ||    \
+    defined(BSSN_USE_CASCADE_IR_AVX512_FUSED) || \
+    defined(BSSN_USE_CASCADE_IR_AVX_FUSED) || defined(BSSN_USE_CASCADE_AVX_FUSED)
+    if (BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT)
+        throw std::runtime_error(
+            "BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT is untested with the fused "
+            "cascade kernels");
+#endif
+#endif
 
     BSSN_PADDING_WIDTH = BSSN_ELE_ORDER >> 1u;
     bssn::BSSN_BH_LOC[0] =
@@ -1314,6 +1332,8 @@ void writeParamTOMLFile(const char* fName, MPI_Comm comm) {
              bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS},
             {"BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS",
              bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS},
+            {"BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT",
+             bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT},
             {"BSSN_ZIP_AVERAGE", bssn::BSSN_ZIP_AVERAGE},
             {"BSSN_DERIV_PUNCTURE_FALLBACK_FIRST",
              bssn::BSSN_DERIV_PUNCTURE_FALLBACK_FIRST},

@@ -57,6 +57,10 @@ extern std::vector<double> BSSN_DERIV_INMATFILT_SECOND_COEFFS;
 // TODO(David): experimental (puncture_core 2026-12-23); remove if the q=2 radius test does not adopt it.
 extern unsigned int BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS;
 extern double BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS;
+// PER_POINT (default false): explicit at exactly the points within RADIUS of a
+// puncture, whatever block holds them; NBLOCKS is then not used.
+// TODO(David): experimental (core_pt 2026-12-26); becomes the rule or goes with RADIUS.
+extern bool BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT;
 extern std::string BSSN_DERIV_PUNCTURE_FALLBACK_FIRST;
 extern std::string BSSN_DERIV_PUNCTURE_FALLBACK_SECOND;
 // Average the points neighboring blocks share when zipping (default off).
