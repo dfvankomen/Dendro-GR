@@ -80,7 +80,7 @@ bool is_puncture_block(const double *pmin, const double *pmax,
  * end_puncture_block(). Without BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT: the
  * whole block is explicit if is_puncture_block. With it: each point within
  * BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS of a puncture takes the explicit value,
- * every other point the configured one. Thread-local, like the toggles above.
+ * every other point the configured one.
  * @return false (and nothing selected) when no point of the block is explicit
  */
 bool begin_puncture_block(const double *pmin, const double *pmax,

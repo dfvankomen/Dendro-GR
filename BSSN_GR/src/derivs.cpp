@@ -385,6 +385,7 @@ bool begin_puncture_block(const double *pmin, const double *pmax,
                     s_core_mask[i + (size_t)sz[0] * (j + (size_t)sz[1] * k)] = 1;
                     ++n_core;
                 }
+    // an all-core block takes the whole-block path: the same values, one pass
     if (n_core == 0 || n_core == s_core_mask.size()) s_core_mask.clear();
     if (n_core == 0) return false;
     if (s_core_mask.empty()) set_block_explicit_derivs(true);
