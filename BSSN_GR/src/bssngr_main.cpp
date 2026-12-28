@@ -837,6 +837,15 @@ int main(int argc, char** argv) {
             if (!rank_global && step <= 1)
                 std::cout << "[trace step=" << step
                           << "] entering ets->evolve()" << std::endl;
+            // Write CCE worldtube data (mirrors the AH-solver gate above;
+            // runs before ets->evolve() so the worldtube row corresponds
+            // to the state at the start of this step, same timing
+            // convention as findAH()).
+            if (CCE::CCE_ENABLED && CCE::CCE_OUTPUT_FREQ > 0 &&
+                (step % CCE::CCE_OUTPUT_FREQ) == 0) {
+                bssnCtx->writeCceWorldtube();
+            }
+
             ets->evolve();
             if (!rank_global && step <= 1)
                 std::cout << "[trace step=" << step
