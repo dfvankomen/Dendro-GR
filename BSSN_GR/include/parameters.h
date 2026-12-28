@@ -63,11 +63,6 @@ extern std::string BSSN_DERIV_PUNCTURE_FALLBACK_SECOND;
 // TODO(David): experiment (2026-12-23); at merge make it the default for
 // compact schemes if the long binary run adopts it, else delete.
 extern bool BSSN_ZIP_AVERAGE;
-// Group octants into blocks the same way on both sides of z = 0, whatever the
-// partition (dendrolib's mirror block rule; default off).
-// TODO(David): experiment (2026-12-28); at merge make it the default if the
-// compact arms keep the punctures in the plane with it, else delete.
-extern bool BSSN_BLOCKS_MIRROR_Z;
 // Outer-boundary blocks (bflag != 0) use the explicit 2nd-deriv fallback:
 // compact 2nd-deriv wall closures are unstable there.
 extern bool BSSN_DERIV_BDY_EXPLICIT_SECOND;
@@ -98,6 +93,12 @@ inline dendroderivs::DendroDerivatives* active_derivs() {
 #endif
 }
 #endif
+
+// Group octants into blocks the same way on both sides of z = 0, whatever the
+// partition (dendrolib's mirror block rule; default off).
+// TODO(David): experiment (2026-12-28); at merge make it the default if the
+// compact arms keep the punctures in the plane with it, else delete.
+extern bool BSSN_BLOCKS_MIRROR_Z;
 
 extern mem::memory_pool<double> BSSN_MEM_POOL;
 /**@brief element order*/

@@ -170,13 +170,13 @@ std::vector<dendroderivs::DendroDerivatives*> BSSN_DERIVS_POOL;
 unsigned int BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS       = 1;
 double BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS              = 0.0;
 bool BSSN_ZIP_AVERAGE                                   = false;
-bool BSSN_BLOCKS_MIRROR_Z                               = false;
 std::string BSSN_DERIV_PUNCTURE_FALLBACK_FIRST          = "auto";
 std::string BSSN_DERIV_PUNCTURE_FALLBACK_SECOND         = "auto";
 // Explicit 2nd derivs on physical-boundary (bflag != 0) blocks (default off).
 bool BSSN_DERIV_BDY_EXPLICIT_SECOND                     = false;
 unsigned int BSSN_DERIV_BDY_EXPLICIT_SECOND_ROWS        = 0;
 #endif
+bool BSSN_BLOCKS_MIRROR_Z                               = false;
 
 unsigned int BSSN_SOMMERFELD_LAYERS                      = 1;
 
@@ -545,7 +545,6 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
         {"BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS",
          bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS, UseInitialValue},
         {"BSSN_ZIP_AVERAGE", bssn::BSSN_ZIP_AVERAGE, UseInitialValue},
-        {"BSSN_BLOCKS_MIRROR_Z", bssn::BSSN_BLOCKS_MIRROR_Z, UseInitialValue},
         {"BSSN_DERIV_PUNCTURE_FALLBACK_FIRST",
          bssn::BSSN_DERIV_PUNCTURE_FALLBACK_FIRST, UseInitialValue},
         {"BSSN_DERIV_PUNCTURE_FALLBACK_SECOND",
@@ -555,6 +554,7 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
         {"BSSN_DERIV_BDY_EXPLICIT_SECOND_ROWS",
          bssn::BSSN_DERIV_BDY_EXPLICIT_SECOND_ROWS, UseInitialValue},
 #endif
+        {"BSSN_BLOCKS_MIRROR_Z", bssn::BSSN_BLOCKS_MIRROR_Z, UseInitialValue},
         {"BSSN_SOMMERFELD_LAYERS", bssn::BSSN_SOMMERFELD_LAYERS,
          UseInitialValue},
         {"BSSN_ETA_R0", bssn::BSSN_ETA_R0},
@@ -1317,7 +1317,6 @@ void writeParamTOMLFile(const char* fName, MPI_Comm comm) {
             {"BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS",
              bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS},
             {"BSSN_ZIP_AVERAGE", bssn::BSSN_ZIP_AVERAGE},
-            {"BSSN_BLOCKS_MIRROR_Z", bssn::BSSN_BLOCKS_MIRROR_Z},
             {"BSSN_DERIV_PUNCTURE_FALLBACK_FIRST",
              bssn::BSSN_DERIV_PUNCTURE_FALLBACK_FIRST},
             {"BSSN_DERIV_PUNCTURE_FALLBACK_SECOND",
@@ -1325,6 +1324,7 @@ void writeParamTOMLFile(const char* fName, MPI_Comm comm) {
             {"BSSN_DERIV_BDY_EXPLICIT_SECOND",
              bssn::BSSN_DERIV_BDY_EXPLICIT_SECOND},
 #endif
+            {"BSSN_BLOCKS_MIRROR_Z", bssn::BSSN_BLOCKS_MIRROR_Z},
             {"BSSN_ETA_R0", bssn::BSSN_ETA_R0},
             {"BSSN_USE_WAVELET_TOL_FUNCTION",
              bssn::BSSN_USE_WAVELET_TOL_FUNCTION},
