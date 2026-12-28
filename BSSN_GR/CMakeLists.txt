@@ -292,6 +292,8 @@ macro(bssn_add_executable TARGET_NAME)
   target_compile_options(${TARGET_NAME} PRIVATE -fext-numeric-literals)
 endmacro()
 
+bssn_add_executable(bssnSolver src/bssngr_main.cpp src/bssnAEH.cpp src/bssnCtx.cpp)
+
 # HDF5 is only actually needed by bssnSolver, so cceH5Dat.cpp (the CCE
 # worldtube writer's HDF5 I/O, normally a dendrolib/IO/src/ file) is
 # compiled directly as one of bssnSolver's OWN sources here, rather than
@@ -313,16 +315,22 @@ endmacro()
 # dendro5 is affected -- only bssnSolver, the one target that genuinely
 # needs it, sees HDF5 at all. See dendrolib/CMakeLists.txt's matching note
 # near its HDF5-removal for the other half of this story.
-find_package(HDF5 REQUIRED COMPONENTS C)
-if(NOT HDF5_IS_PARALLEL)
-  message(FATAL_ERROR "Found HDF5 is not parallel-enabled. Set HDF5_ROOT to "
-                       "point at a parallel HDF5 install before configuring "
-                       "(e.g. on Marylou: export HDF5_ROOT=/apps/spack/root/"
-                       "opt/spack/linux-rhel9-haswell/gcc-13.2.0/hdf5-1.14.3-"
-                       "bm4v3i5etjrhiz6nkugaamp2bjytgoxt).")
+option(BSSN_ENABLE_CCE "bssnSolver can write the CCE worldtube file (needs a parallel HDF5)" OFF)
+if(BSSN_ENABLE_CCE)
+  find_package(HDF5 REQUIRED COMPONENTS C)
+  if(NOT HDF5_IS_PARALLEL)
+    message(FATAL_ERROR "Found HDF5 is not parallel-enabled. Set HDF5_ROOT to "
+                         "point at a parallel HDF5 install before configuring "
+                         "(e.g. on Marylou: export HDF5_ROOT=/apps/spack/root/"
+                         "opt/spack/linux-rhel9-haswell/gcc-13.2.0/hdf5-1.14.3-"
+                         "bm4v3i5etjrhiz6nkugaamp2bjytgoxt).")
+  endif()
+  target_sources(bssnSolver PRIVATE src/cceWorldtube.cpp ${DENDRO_dendrolib_DIR}/IO/src/cceH5Dat.cpp)
+  target_compile_definitions(bssnSolver PRIVATE BSSN_ENABLE_CCE)
+  target_link_libraries(bssnSolver PRIVATE ${HDF5_C_LIBRARIES})
+  target_include_directories(bssnSolver PRIVATE ${HDF5_INCLUDE_DIRS})
 endif()
 
-bssn_add_executable(bssnSolver src/bssngr_main.cpp src/bssnAEH.cpp src/bssnCtx.cpp src/cceWorldtube.cpp ${DENDRO_dendrolib_DIR}/IO/src/cceH5Dat.cpp)
 bssn_add_executable(tpid src/TPID.cpp)
 bssn_add_executable(bssnWAMRTest src/gr_wamr_test.cpp)
 bssn_add_executable(checkDerivs src/checkDerivatives.cpp)
@@ -363,9 +371,6 @@ endif()
 bssn_add_executable(bssnScalingBench src/bssn_scaling_bench.cpp src/bssnAEH.cpp src/bssnCtx.cpp)
 # which enabled terms the GPU driver must warn about; exits nonzero on fail
 bssn_add_executable(testGpuIgnoredTerms src/testGpuIgnoredTerms.cpp)
-
-target_link_libraries(bssnSolver PRIVATE ${HDF5_C_LIBRARIES})
-target_include_directories(bssnSolver PRIVATE ${HDF5_INCLUDE_DIRS})
 
 if(WITH_CUDA)
   # Helper macro for CUDA executables so we guarantee RDC is on!

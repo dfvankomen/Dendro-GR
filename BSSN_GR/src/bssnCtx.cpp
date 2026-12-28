@@ -30,8 +30,10 @@
 #include <iomanip>
 #include <limits>
 #include <vector>
+#ifdef BSSN_ENABLE_CCE
 #include "cceH5Dat.h"
 #include "cceWorldtube.h"
+#endif
 
 #include "grUtils.h"
 #include "logger.h"
@@ -3078,6 +3080,7 @@ void BSSNCtx::lts_smooth(DVec sIn, LTS_SMOOTH_MODE mode) {
 }
 #endif
 
+#ifdef BSSN_ENABLE_CCE
 // -----------------------------------------------------------------------
 // CCE worldtube writer. Mirrors findAH()'s call-site pattern (see
 // bssnCtx.h) and compute_constraint_variables()'s block-loop pattern
@@ -3350,5 +3353,6 @@ void BSSNCtx::writeCceWorldtube() {
         cce_file->flush();
     }
 }
+#endif  // BSSN_ENABLE_CCE
 
 }  // end of namespace bssn.

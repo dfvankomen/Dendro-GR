@@ -255,6 +255,14 @@ int main(int argc, char** argv) {
     // 1 . read the parameter file.
     if (!rank) std::cout << " reading parameter file :" << argv[1] << std::endl;
     bssn::readParamFile(argv[1], comm);
+#ifndef BSSN_ENABLE_CCE
+    if (CCE::CCE_ENABLED) {
+        if (!rank)
+            std::cerr << "CCE_ENABLED = true, but this bssnSolver was built "
+                         "without BSSN_ENABLE_CCE" << std::endl;
+        MPI_Abort(comm, 1);
+    }
+#endif
 
 #if defined(BSSN_USE_CASCADE_AVX_FUSED) ||       \
     defined(BSSN_USE_CASCADE_AVX512_FUSED) ||    \
@@ -837,6 +845,7 @@ int main(int argc, char** argv) {
             if (!rank_global && step <= 1)
                 std::cout << "[trace step=" << step
                           << "] entering ets->evolve()" << std::endl;
+#ifdef BSSN_ENABLE_CCE
             // Write CCE worldtube data (mirrors the AH-solver gate above;
             // runs before ets->evolve() so the worldtube row corresponds
             // to the state at the start of this step, same timing
@@ -845,6 +854,7 @@ int main(int argc, char** argv) {
                 (step % CCE::CCE_OUTPUT_FREQ) == 0) {
                 bssnCtx->writeCceWorldtube();
             }
+#endif
 
             ets->evolve();
             if (!rank_global && step <= 1)
