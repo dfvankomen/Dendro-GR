@@ -632,9 +632,11 @@ bool isRemeshBH(ot::Mesh* pMesh, const Point* bhLoc,
                 // calculate level floor due to onion structure
                 const int N_horizon =
                     50;  // goal number of points across the horizon
-                const int l_post = std::ceil(
-                    2 + std::log2(Delta_x * std::floor((N_horizon + 1) / 2.) /
-                                  rBH_lim / n_order));
+                const int l_post =
+                    std::ceil(2 + std::log2(Delta_x *
+                                            std::floor((N_horizon + 1) / 2.) /
+                                            rBH_lim / n_order)) +
+                    bssn::BSSN_POST_MERGER_LEVEL_OFFSET;
                 // could here do l_post = std::min(l_post,bssn::BSSN_MAXDEPTH)
                 // for low-res runs to keep l_post <= max depth
                 const int l_goal =

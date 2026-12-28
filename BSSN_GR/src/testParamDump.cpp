@@ -60,6 +60,8 @@ int main(int argc, char** argv) {
                    "static,4"),
         Entry<bool>("BSSN_RK_UPDATE_IN_RHS", bssn::BSSN_RK_UPDATE_IN_RHS,
                     true),
+        Entry<int>("BSSN_POST_MERGER_LEVEL_OFFSET",
+                   bssn::BSSN_POST_MERGER_LEVEL_OFFSET, -1),
         Entry<Inds>("BSSN_TERMINAL_OUTPUT_EVOL_INDICES",
                     bssn::BSSN_TERMINAL_OUTPUT_EVOL_INDICES, Inds{0, 7}),
         Entry<Inds>("BSSN_TERMINAL_OUTPUT_CONST_INDICES",

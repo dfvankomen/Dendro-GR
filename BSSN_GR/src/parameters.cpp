@@ -228,6 +228,7 @@ unsigned int BSSN_CURRENT_RK_STEP               = 0;
 
 // which spherical harmonic m-mode to aim to resolve
 unsigned int BSSN_NYQUIST_M                     = 0;
+int BSSN_POST_MERGER_LEVEL_OFFSET               = 0;
 
 bool BSSN_SCALE_VTU_AND_GW_EXTRACTION           = false;
 
@@ -654,6 +655,8 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
         {"BSSN_USE_SET_REF_MODE_FOR_INITIAL_CONVERGE",
          bssn::BSSN_USE_SET_REF_MODE_FOR_INITIAL_CONVERGE, UseInitialValue},
         {"BSSN_NYQUIST_M", bssn::BSSN_NYQUIST_M, UseInitialValue},
+        {"BSSN_POST_MERGER_LEVEL_OFFSET", bssn::BSSN_POST_MERGER_LEVEL_OFFSET,
+         UseInitialValue},
         {"BSSN_SCALE_VTU_AND_GW_EXTRACTION",
          bssn::BSSN_SCALE_VTU_AND_GW_EXTRACTION, UseInitialValue},
         {"BSSN_SSL_SIGMA", bssn::BSSN_SSL_SIGMA, UseInitialValue},
@@ -1403,6 +1406,8 @@ void writeParamTOMLFile(const char* fName, MPI_Comm comm) {
             {"BSSN_USE_SET_REF_MODE_FOR_INITIAL_CONVERGE",
              bssn::BSSN_USE_SET_REF_MODE_FOR_INITIAL_CONVERGE},
             {"BSSN_NYQUIST_M", bssn::BSSN_NYQUIST_M},
+            {"BSSN_POST_MERGER_LEVEL_OFFSET",
+             bssn::BSSN_POST_MERGER_LEVEL_OFFSET},
             {"BSSN_SCALE_VTU_AND_GW_EXTRACTION",
              bssn::BSSN_SCALE_VTU_AND_GW_EXTRACTION},
             {"BSSN_SSL_SIGMA", bssn::BSSN_SSL_SIGMA},

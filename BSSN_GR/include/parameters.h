@@ -528,6 +528,11 @@ extern bool BSSN_RK_UPDATE_IN_RHS;
 /** @brief: Nyquist goal for nyquist-based refinement **/
 extern unsigned int BSSN_NYQUIST_M;
 
+/** @brief Levels added to the refinement floor about the merged hole, which is
+ * set from the box width alone; a run one level deeper than another sets 1 more,
+ * so both keep the same level structure after merger. **/
+extern int BSSN_POST_MERGER_LEVEL_OFFSET;
+
 extern bool BSSN_SCALE_VTU_AND_GW_EXTRACTION;
 
 // terminal_output RMS-deviation-from-flat norm selection (matches CCZ4 dump):
