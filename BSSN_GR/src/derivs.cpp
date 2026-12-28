@@ -24,20 +24,25 @@ namespace {
 thread_local bool s_block_explicit_derivs = false;
 // pure 2nd derivs only (physical-boundary blocks)
 thread_local bool s_block_explicit_second = false;
-// Per-point core (BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT): 1 at the points of
-// the current block that take the explicit scheme; empty unless the block has
-// both kinds of point.
-thread_local std::vector<unsigned char> s_core_mask;
+// Per-point core (BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT): the weight of the
+// configured scheme at each point of the current block, 0 in the core and 1
+// beyond the ramp; empty unless the block has points of more than one kind.
+thread_local std::vector<double> s_core_weight;
 
-// Overwrite du with the explicit derivative at the current block's core points.
+// Blend the explicit derivative into du by the current block's core weights.
 template <class F>
 void splice_core(double *const du, F explicit_fn) {
-    if (s_core_mask.empty()) return;
+    if (s_core_weight.empty()) return;
     thread_local std::vector<double> ex;
-    ex.resize(s_core_mask.size());
+    ex.resize(s_core_weight.size());
     explicit_fn(ex.data());
-    for (size_t pp = 0; pp < s_core_mask.size(); pp++)
-        if (s_core_mask[pp]) du[pp] = ex[pp];
+    for (size_t pp = 0; pp < s_core_weight.size(); pp++) {
+        const double w = s_core_weight[pp];
+        if (w == 0.0)
+            du[pp] = ex[pp];
+        else if (w < 1.0)
+            du[pp] = (1.0 - w) * ex[pp] + w * du[pp];
+    }
 }
 
 void new_deriv_x(double *const du, const double *const u, const double dx,
@@ -341,6 +346,16 @@ bool is_puncture_block(const double *pmin, const double *pmax,
     return false;
 }
 
+double puncture_core_radius() {
+    return bssn::BSSN_DERIV_PUNCTURE_CORE_POINTS > 0.0
+               ? bssn::BSSN_DERIV_PUNCTURE_CORE_POINTS * bssn::BSSN_CURRENT_MIN_DX
+               : bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS;
+}
+
+double puncture_core_ramp() {
+    return bssn::BSSN_DERIV_PUNCTURE_RAMP_POINTS * bssn::BSSN_CURRENT_MIN_DX;
+}
+
 bool begin_puncture_block(const double *pmin, const double *pmax,
                           const unsigned int *sz, unsigned int pw) {
     if (!bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT) {
@@ -348,9 +363,11 @@ bool begin_puncture_block(const double *pmin, const double *pmax,
         set_block_explicit_derivs(true);
         return true;
     }
-    const double R2 = bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS *
-                      bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS;
-    bool near = false;  // does the padded box come within the radius?
+    const double R    = puncture_core_radius();
+    const double ramp = puncture_core_ramp();
+    const double R2   = R * R;
+    const double Rout = R + ramp;
+    bool near = false;  // does the padded box reach the core or the ramp?
     for (unsigned int b = 0; b < 2; ++b) {
         const double bc[3] = {bssn::BSSN_BH_LOC[b].x(), bssn::BSSN_BH_LOC[b].y(),
                               bssn::BSSN_BH_LOC[b].z()};
@@ -359,42 +376,51 @@ bool begin_puncture_block(const double *pmin, const double *pmax,
             const double gap = std::max({pmin[d] - bc[d], 0.0, bc[d] - pmax[d]});
             d2 += gap * gap;
         }
-        near = near || d2 <= R2;
+        near = near || d2 <= Rout * Rout;
     }
     if (!near) return false;
     double h[3];
     for (unsigned int d = 0; d < 3; ++d) h[d] = (pmax[d] - pmin[d]) / (sz[d] - 1);
-    // a point's scheme depends on its coordinates only, never on its block
-    auto core = [&](unsigned int i, unsigned int j, unsigned int k) {
+    // a point's weight depends on its coordinates only, never on its block; the
+    // product over the punctures stays smooth where two ramps overlap
+    auto weight = [&](unsigned int i, unsigned int j, unsigned int k) {
         const double x[3] = {pmin[0] + i * h[0], pmin[1] + j * h[1],
                              pmin[2] + k * h[2]};
+        double w = 1.0;
         for (unsigned int b = 0; b < 2; ++b) {
             const double dx = x[0] - bssn::BSSN_BH_LOC[b].x();
             const double dy = x[1] - bssn::BSSN_BH_LOC[b].y();
             const double dz = x[2] - bssn::BSSN_BH_LOC[b].z();
-            if (dx * dx + dy * dy + dz * dz <= R2) return true;
+            const double d2 = dx * dx + dy * dy + dz * dz;
+            if (d2 <= R2) return 0.0;
+            if (d2 < Rout * Rout) {  // quintic smoothstep: C2 at both ends
+                const double s = std::min((std::sqrt(d2) - R) / ramp, 1.0);
+                w *= s * s * s * (10.0 + s * (6.0 * s - 15.0));
+            }
         }
-        return false;
+        return w;
     };
-    s_core_mask.assign((size_t)sz[0] * sz[1] * sz[2], 0);
-    size_t n_core = 0;
+    s_core_weight.resize((size_t)sz[0] * sz[1] * sz[2]);
+    size_t n_core = 0, n_outside = 0;
     for (unsigned int k = 0; k < sz[2]; k++)
         for (unsigned int j = 0; j < sz[1]; j++)
-            for (unsigned int i = 0; i < sz[0]; i++)
-                if (core(i, j, k)) {
-                    s_core_mask[i + (size_t)sz[0] * (j + (size_t)sz[1] * k)] = 1;
-                    ++n_core;
-                }
+            for (unsigned int i = 0; i < sz[0]; i++) {
+                const double w = weight(i, j, k);
+                s_core_weight[i + (size_t)sz[0] * (j + (size_t)sz[1] * k)] = w;
+                n_core += w == 0.0;
+                n_outside += w == 1.0;
+            }
     // an all-core block takes the whole-block path: the same values, one pass
-    if (n_core == 0 || n_core == s_core_mask.size()) s_core_mask.clear();
-    if (n_core == 0) return false;
-    if (s_core_mask.empty()) set_block_explicit_derivs(true);
+    const size_t n = s_core_weight.size();
+    if (n_core == n || n_outside == n) s_core_weight.clear();
+    if (n_outside == n) return false;
+    if (n_core == n) set_block_explicit_derivs(true);
     return true;
 }
 
 void end_puncture_block() {
     set_block_explicit_derivs(false);
-    s_core_mask.clear();
+    s_core_weight.clear();
 }
 
 void set_block_explicit_derivs(bool on) {
@@ -416,8 +442,8 @@ void deriv_mixed_set(double *const dxy, double *const dxz, double *const dyz,
                      double *const ux, double *const uy, const double *const u,
                      const double dx, const double dy, const double dz,
                      const unsigned int *sz, unsigned bflag) {
-    // the chain splices each pass at the core points, as bssnrhs_derivs.h does
-    if (!s_block_explicit_derivs && s_core_mask.empty()) {
+    // the chain blends each pass by the core weights, as bssnrhs_derivs.h does
+    if (!s_block_explicit_derivs && s_core_weight.empty()) {
         bssn::active_derivs()->grad_mixed_set(dxy, dxz, dyz, ux, uy, u, dx, dy,
                                               dz, sz, bflag);
         return;

@@ -2,7 +2,8 @@
 // 3 padding points of 13), and which points the per-point core makes explicit
 // when the same cubes are grouped into blocks differently above and below the
 // plane. Oracle: the exact grad_*_explicit / compact values; catches a scheme
-// that follows the block grouping instead of the position. Exits nonzero on fail.
+// that follows the block grouping instead of the position. With a ramp, the
+// oracle is the blend of those two values by position. Exits nonzero on fail.
 #include <mpi.h>
 
 #include <array>
@@ -168,6 +169,59 @@ int mixed_set_mismatches() {
 }
 #endif
 
+// Largest departure, relative to max |compact|, of a wrapper's derivative from
+// (1 - w) explicit + w compact on the interior of one n-octant block with corner
+// (x, y, z). w is the product over the punctures of 1 - (1-s)^3 (1 + 3s + 6s^2),
+// s = (|x - P| - R) / ramp clipped to [0, 1]. Core points and points beyond the
+// ramp must match one scheme exactly; kinds counts {core, ramp, outside}.
+struct RampCheck {
+    double worst = 0.0;
+    int inexact = 0;
+    std::array<int, 3> kinds{};
+};
+template <class Deriv, class Ex, class Cp>
+void check_ramp_block(double x, double y, double z, unsigned int n, double R,
+                      double ramp, Deriv deriv, Ex explicit_fn, Cp compact_fn,
+                      RampCheck& out) {
+    const unsigned int s     = 6 * n + 1 + 2 * PW;
+    const unsigned int sz[3] = {s, s, s};
+    const double pmin[3] = {x - PW * HM, y - PW * HM, z - PW * HM};
+    const double pmax[3] = {pmin[0] + (s - 1) * HM, pmin[1] + (s - 1) * HM,
+                            pmin[2] + (s - 1) * HM};
+    const size_t N       = (size_t)s * s * s;
+    std::vector<double> u(N), d(N), e(N), c(N);
+    for (unsigned int k = 0; k < s; ++k)
+        for (unsigned int j = 0; j < s; ++j)
+            for (unsigned int i = 0; i < s; ++i)
+                u[i + s * (j + s * k)] = field(pmin[0] + i * HM, pmin[1] + j * HM,
+                                               pmin[2] + k * HM);
+    const bool core = begin_puncture_block(pmin, pmax, sz, PW);
+    deriv(d.data(), u.data(), HM, sz, 0);
+    if (core) end_puncture_block();
+    explicit_fn(e.data(), u.data(), HM, sz, 0);
+    compact_fn(c.data(), u.data(), HM, sz, 0);
+    double scale = 0.0, worst = 0.0;
+    for (unsigned int k = PW; k < s - PW; ++k)
+        for (unsigned int j = PW; j < s - PW; ++j)
+            for (unsigned int i = PW; i < s - PW; ++i) {
+                const size_t pp = i + s * (j + s * k);
+                double w        = 1.0;
+                for (const Point& P : bssn::BSSN_BH_LOC) {
+                    const double r = std::hypot(pmin[0] + i * HM - P.x(),
+                                                pmin[1] + j * HM - P.y(),
+                                                pmin[2] + k * HM - P.z());
+                    const double q = 1.0 - std::fmin(std::fmax((r - R) / ramp, 0.0), 1.0);
+                    const double t = 1.0 - q;
+                    w *= 1.0 - q * q * q * (1.0 + 3.0 * t + 6.0 * t * t);
+                }
+                scale = std::fmax(scale, std::fabs(c[pp]));
+                worst = std::fmax(worst, std::fabs(d[pp] - ((1.0 - w) * e[pp] + w * c[pp])));
+                out.inexact += (w == 0.0 && d[pp] != e[pp]) || (w == 1.0 && d[pp] != c[pp]);
+                ++out.kinds[w == 0.0 ? 0 : w == 1.0 ? 2 : 1];
+            }
+    out.worst = std::fmax(out.worst, worst / scale);
+}
+
 // The mirror grouping on the configured A6 pair with its E6 fallback, through
 // the deriv_x and deriv_zz wrappers the RHS calls.
 void check_mirror_grouping() {
@@ -211,6 +265,43 @@ void check_mirror_grouping() {
                    mx.asymmetric > 0 && mzz.asymmetric > 0, 1);
         }
     }
+
+    // the same core given in points of the finest spacing, over a RADIUS that
+    // would fail the rule
+    bssn::BSSN_CURRENT_MIN_DX                 = HM / 2;
+    bssn::BSSN_DERIV_PUNCTURE_CORE_POINTS     = R_PT / (HM / 2);
+    bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS = 2 * R_PT;
+    const MirrorCount mp = mirror_count(deriv_x, ex_x, cp_x);
+    expect("core in points: points off |x - P| <= R", mp.asymmetric + mp.off_rule, 0);
+
+    // a ramp of 6 points of the blocks' own spacing, one puncture and then two
+    // with overlapping ramps
+    bssn::BSSN_DERIV_PUNCTURE_RAMP_POINTS = 12.0;
+    for (const bool two : {false, true}) {
+        if (two) bssn::BSSN_BH_LOC[1] = Point(PX + 1.1, PY, 0.0);
+        RampCheck r;
+        auto both = [&](double x, double y, double z, unsigned int n) {
+            check_ramp_block(x, y, z, n, R_PT, 6 * HM, deriv_x, ex_x, cp_x, r);
+            check_ramp_block(x, y, z, n, R_PT, 6 * HM, deriv_zz, ex_zz, cp_zz, r);
+        };
+        both(0.0, 0.0, 0.0, 2);
+        for (int a = 0; a < 3; ++a)
+            for (int b = 0; b < 3; ++b) both(a * W, b * W, -W, 1);
+        both(0.0, 0.0, 2 * W, 1);  // reaches the ramp but not the core
+        std::printf("ramp, %d puncture(s): off the blend by %.1e of max; %d core, "
+                    "%d ramp, %d outside\n",
+                    two ? 2 : 1, r.worst, r.kinds[0], r.kinds[1], r.kinds[2]);
+        // relative to max |compact|; roundoff of the weight times |e - c|
+        expect("ramp: derivative off the blend", r.worst > 1e-14, 0);
+        expect("ramp: core or outside points not exactly one scheme", r.inexact, 0);
+        expect("ramp: all three kinds of point present",
+               r.kinds[0] > 0 && r.kinds[1] > 0 && r.kinds[2] > 0, 1);
+#ifdef BSSN_DERIV_TRIM
+        expect("ramp: deriv_mixed_set off the wrapper chain", mixed_set_mismatches(), 0);
+#endif
+    }
+    bssn::BSSN_DERIV_PUNCTURE_CORE_POINTS        = 0.0;
+    bssn::BSSN_DERIV_PUNCTURE_RAMP_POINTS        = 0.0;
     bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT = false;
 }
 }  // namespace

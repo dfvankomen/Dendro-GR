@@ -61,6 +61,13 @@ extern double BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS;
 // puncture, whatever block holds them; NBLOCKS is then not used.
 // TODO(David): experimental (core_pt 2026-12-26); becomes the rule or goes with RADIUS.
 extern bool BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT;
+// With PER_POINT, in units of the finest spacing on the current mesh (default
+// 0). CORE_POINTS > 0 sets the core radius in place of RADIUS; RAMP_POINTS is
+// the width over which the explicit scheme blends into the configured one.
+// Both lengths jump if a remesh changes the finest level.
+// TODO(David): experimental (hybrid_build 2026-12-28); goes with PER_POINT.
+extern double BSSN_DERIV_PUNCTURE_CORE_POINTS;
+extern double BSSN_DERIV_PUNCTURE_RAMP_POINTS;
 extern std::string BSSN_DERIV_PUNCTURE_FALLBACK_FIRST;
 extern std::string BSSN_DERIV_PUNCTURE_FALLBACK_SECOND;
 // Average the points neighboring blocks share when zipping (default off).

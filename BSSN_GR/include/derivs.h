@@ -79,13 +79,19 @@ bool is_puncture_block(const double *pmin, const double *pmax,
  * @brief Select this block's puncture-core derivatives until
  * end_puncture_block(). Without BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT: the
  * whole block is explicit if is_puncture_block. With it: each point within
- * BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS of a puncture takes the explicit value,
- * every other point the configured one.
+ * puncture_core_radius() of a puncture takes the explicit value, each point
+ * beyond a further puncture_core_ramp() the configured one, and a point between
+ * them (1 - w) explicit + w configured, w rising smoothly from 0 to 1.
  * @return false (and nothing selected) when no point of the block is explicit
  */
 bool begin_puncture_block(const double *pmin, const double *pmax,
                           const unsigned int *sz, unsigned int pw);
 void end_puncture_block();
+
+/** Radius of the per-point core, in M. */
+double puncture_core_radius();
+/** Width of the ramp outside the per-point core, in M. */
+double puncture_core_ramp();
 #endif
 
 void deriv42_x_wrapper(double *const Dxu, const double *const u,

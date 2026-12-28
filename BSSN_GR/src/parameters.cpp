@@ -170,6 +170,8 @@ std::vector<dendroderivs::DendroDerivatives*> BSSN_DERIVS_POOL;
 unsigned int BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS       = 1;
 double BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS              = 0.0;
 bool BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT             = false;
+double BSSN_DERIV_PUNCTURE_CORE_POINTS                  = 0.0;
+double BSSN_DERIV_PUNCTURE_RAMP_POINTS                  = 0.0;
 bool BSSN_ZIP_AVERAGE                                   = false;
 std::string BSSN_DERIV_PUNCTURE_FALLBACK_FIRST          = "auto";
 std::string BSSN_DERIV_PUNCTURE_FALLBACK_SECOND         = "auto";
@@ -546,6 +548,10 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
          bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS, UseInitialValue},
         {"BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT",
          bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT, UseInitialValue},
+        {"BSSN_DERIV_PUNCTURE_CORE_POINTS",
+         bssn::BSSN_DERIV_PUNCTURE_CORE_POINTS, UseInitialValue},
+        {"BSSN_DERIV_PUNCTURE_RAMP_POINTS",
+         bssn::BSSN_DERIV_PUNCTURE_RAMP_POINTS, UseInitialValue},
         {"BSSN_ZIP_AVERAGE", bssn::BSSN_ZIP_AVERAGE, UseInitialValue},
         {"BSSN_DERIV_PUNCTURE_FALLBACK_FIRST",
          bssn::BSSN_DERIV_PUNCTURE_FALLBACK_FIRST, UseInitialValue},
@@ -977,10 +983,20 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
             "BSSN_CONSTRAINT_FAR_R must be finite and nonnegative");
 #ifdef DENDRO_USE_NEW_DERIVS
     if (BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT &&
-        !(BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS > 0.0))
+        !(BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS > 0.0) &&
+        !(BSSN_DERIV_PUNCTURE_CORE_POINTS > 0.0))
         throw std::runtime_error(
             "BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT needs "
-            "BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS > 0");
+            "BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS or "
+            "BSSN_DERIV_PUNCTURE_CORE_POINTS > 0");
+    for (const double p :
+         {BSSN_DERIV_PUNCTURE_CORE_POINTS, BSSN_DERIV_PUNCTURE_RAMP_POINTS})
+        if (!(p >= 0.0) || std::isinf(p) ||
+            (p > 0.0 && !BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT))
+            throw std::runtime_error(
+                "BSSN_DERIV_PUNCTURE_CORE_POINTS and "
+                "BSSN_DERIV_PUNCTURE_RAMP_POINTS must be finite, nonnegative, "
+                "and used with BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT");
 #if defined(BSSN_USE_CASCADE_AVX512_FUSED) ||    \
     defined(BSSN_USE_CASCADE_IR_AVX512_FUSED) || \
     defined(BSSN_USE_CASCADE_IR_AVX_FUSED) || defined(BSSN_USE_CASCADE_AVX_FUSED)
@@ -1334,6 +1350,10 @@ void writeParamTOMLFile(const char* fName, MPI_Comm comm) {
              bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS},
             {"BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT",
              bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT},
+            {"BSSN_DERIV_PUNCTURE_CORE_POINTS",
+             bssn::BSSN_DERIV_PUNCTURE_CORE_POINTS},
+            {"BSSN_DERIV_PUNCTURE_RAMP_POINTS",
+             bssn::BSSN_DERIV_PUNCTURE_RAMP_POINTS},
             {"BSSN_ZIP_AVERAGE", bssn::BSSN_ZIP_AVERAGE},
             {"BSSN_DERIV_PUNCTURE_FALLBACK_FIRST",
              bssn::BSSN_DERIV_PUNCTURE_FALLBACK_FIRST},
