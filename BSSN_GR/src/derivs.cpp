@@ -24,10 +24,20 @@ namespace {
 thread_local bool s_block_explicit_derivs = false;
 // pure 2nd derivs only (physical-boundary blocks)
 thread_local bool s_block_explicit_second = false;
-// Per-point core (BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT): the weight of the
-// configured scheme at each point of the current block, 0 in the core and 1
-// beyond the ramp; empty unless the block has points of more than one kind.
+// Per-point core: weight of the configured scheme at each point of the current
+// block, 0 in the core, 1 beyond the ramp; empty if the block is all one kind.
 thread_local std::vector<double> s_core_weight;
+
+// Radius and ramp width of the per-point core, in M.
+double puncture_core_radius() {
+    return bssn::BSSN_DERIV_PUNCTURE_CORE_POINTS > 0.0
+               ? bssn::BSSN_DERIV_PUNCTURE_CORE_POINTS * bssn::BSSN_CURRENT_MIN_DX
+               : bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS;
+}
+
+double puncture_core_ramp() {
+    return bssn::BSSN_DERIV_PUNCTURE_RAMP_POINTS * bssn::BSSN_CURRENT_MIN_DX;
+}
 
 // Blend the explicit derivative into du by the current block's core weights.
 template <class F>
@@ -346,16 +356,6 @@ bool is_puncture_block(const double *pmin, const double *pmax,
     return false;
 }
 
-double puncture_core_radius() {
-    return bssn::BSSN_DERIV_PUNCTURE_CORE_POINTS > 0.0
-               ? bssn::BSSN_DERIV_PUNCTURE_CORE_POINTS * bssn::BSSN_CURRENT_MIN_DX
-               : bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS;
-}
-
-double puncture_core_ramp() {
-    return bssn::BSSN_DERIV_PUNCTURE_RAMP_POINTS * bssn::BSSN_CURRENT_MIN_DX;
-}
-
 bool begin_puncture_block(const double *pmin, const double *pmax,
                           const unsigned int *sz, unsigned int pw) {
     if (!bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT) {
@@ -381,8 +381,8 @@ bool begin_puncture_block(const double *pmin, const double *pmax,
     if (!near) return false;
     double h[3];
     for (unsigned int d = 0; d < 3; ++d) h[d] = (pmax[d] - pmin[d]) / (sz[d] - 1);
-    // a point's weight depends on its coordinates only, never on its block; the
-    // product over the punctures stays smooth where two ramps overlap
+    // depends on the point's coordinates only, never on its block; the product
+    // over the punctures is smooth where ramps overlap (steeper if they coincide)
     auto weight = [&](unsigned int i, unsigned int j, unsigned int k) {
         const double x[3] = {pmin[0] + i * h[0], pmin[1] + j * h[1],
                              pmin[2] + k * h[2]};

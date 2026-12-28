@@ -1,9 +1,8 @@
-// testPunctureCore: which blocks is_puncture_block marks explicit (unit cubes,
-// 3 padding points of 13), and which points the per-point core makes explicit
-// when the same cubes are grouped into blocks differently above and below the
-// plane. Oracle: the exact grad_*_explicit / compact values; catches a scheme
-// that follows the block grouping instead of the position. With a ramp, the
-// oracle is the blend of those two values by position. Exits nonzero on fail.
+// testPunctureCore: which blocks is_puncture_block marks explicit (unit cubes, 3
+// padding points of 13), and which points the per-point core makes explicit when
+// the cubes are grouped into blocks differently above and below the plane.
+// Oracle: grad_*_explicit and compact values, chosen (or, on a ramp, blended) by
+// position; catches a scheme that follows the grouping. Exits nonzero on fail.
 #include <mpi.h>
 
 #include <array>
