@@ -92,6 +92,7 @@ int main(int argc, char** argv) {
         Entry<double>("BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS",
                       bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS, 0.375),
         Entry<bool>("BSSN_ZIP_AVERAGE", bssn::BSSN_ZIP_AVERAGE, true),
+        Entry<bool>("BSSN_BLOCKS_MIRROR_Z", bssn::BSSN_BLOCKS_MIRROR_Z, true),
         Entry<Str>("BSSN_DERIV_PUNCTURE_FALLBACK_FIRST",
                    bssn::BSSN_DERIV_PUNCTURE_FALLBACK_FIRST, "E4"),
         Entry<Str>("BSSN_DERIV_PUNCTURE_FALLBACK_SECOND",
@@ -110,6 +111,13 @@ int main(int argc, char** argv) {
     bssn::readParamFile(dump, MPI_COMM_WORLD);
     std::apply([](const auto&... e) { (e.check(), ...); }, entries);
     std::remove(dump);
+
+    // the reader hands the block rule to dendrolib
+    if (!octree2BlockMirrorZ()) {
+        std::cout << "FAIL BSSN_BLOCKS_MIRROR_Z not set in dendrolib"
+                  << std::endl;
+        failures++;
+    }
 
     // the reader stamps the name each time, so only the stamps may differ
     const std::string& logBack = bssn::DENDRO_LOG_FILE;

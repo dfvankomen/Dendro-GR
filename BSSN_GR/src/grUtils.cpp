@@ -182,6 +182,7 @@ void readParamFile(const char* fName, MPI_Comm comm) {
                       << std::endl;
         MPI_Abort(comm, 1);
     }
+    setOctree2BlockMirrorZ(BSSN_BLOCKS_MIRROR_Z);
 
     // do this last: it needs every prefix the par may have overridden
     ensure_output_dirs(comm);
