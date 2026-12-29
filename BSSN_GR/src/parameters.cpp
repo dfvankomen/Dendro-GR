@@ -176,6 +176,7 @@ std::string BSSN_DERIV_PUNCTURE_FALLBACK_SECOND         = "auto";
 bool BSSN_DERIV_BDY_EXPLICIT_SECOND                     = false;
 unsigned int BSSN_DERIV_BDY_EXPLICIT_SECOND_ROWS        = 0;
 #endif
+bool BSSN_BLOCKS_MIRROR_Z                               = false;
 
 unsigned int BSSN_SOMMERFELD_LAYERS                      = 1;
 
@@ -554,6 +555,7 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
         {"BSSN_DERIV_BDY_EXPLICIT_SECOND_ROWS",
          bssn::BSSN_DERIV_BDY_EXPLICIT_SECOND_ROWS, UseInitialValue},
 #endif
+        {"BSSN_BLOCKS_MIRROR_Z", bssn::BSSN_BLOCKS_MIRROR_Z, UseInitialValue},
         {"BSSN_SOMMERFELD_LAYERS", bssn::BSSN_SOMMERFELD_LAYERS,
          UseInitialValue},
         {"BSSN_ETA_R0", bssn::BSSN_ETA_R0},
@@ -1325,6 +1327,7 @@ void writeParamTOMLFile(const char* fName, MPI_Comm comm) {
             {"BSSN_DERIV_BDY_EXPLICIT_SECOND",
              bssn::BSSN_DERIV_BDY_EXPLICIT_SECOND},
 #endif
+            {"BSSN_BLOCKS_MIRROR_Z", bssn::BSSN_BLOCKS_MIRROR_Z},
             {"BSSN_ETA_R0", bssn::BSSN_ETA_R0},
             {"BSSN_USE_WAVELET_TOL_FUNCTION",
              bssn::BSSN_USE_WAVELET_TOL_FUNCTION},

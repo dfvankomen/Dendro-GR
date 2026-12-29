@@ -94,6 +94,12 @@ inline dendroderivs::DendroDerivatives* active_derivs() {
 }
 #endif
 
+// Group octants into blocks the same way on both sides of z = 0, whatever the
+// partition (dendrolib's mirror block rule; default off).
+// TODO(David): experiment (2026-12-28); at merge make it the default if the
+// compact arms keep the punctures in the plane with it, else delete.
+extern bool BSSN_BLOCKS_MIRROR_Z;
+
 extern mem::memory_pool<double> BSSN_MEM_POOL;
 /**@brief element order*/
 extern unsigned int BSSN_ELE_ORDER;

@@ -56,6 +56,7 @@ int main(int argc, char** argv) {
 
     auto entries = std::make_tuple(
         Entry<double>("BSSN_NOISE_AMP", bssn::BSSN_NOISE_AMP, 0.125),
+        Entry<bool>("BSSN_BLOCKS_MIRROR_Z", bssn::BSSN_BLOCKS_MIRROR_Z, true),
         Entry<Str>("BSSN_HYBRID_RHS_SCHEDULE", bssn::BSSN_HYBRID_RHS_SCHEDULE,
                    "static,4"),
         Entry<bool>("BSSN_RK_UPDATE_IN_RHS", bssn::BSSN_RK_UPDATE_IN_RHS,
@@ -112,6 +113,13 @@ int main(int argc, char** argv) {
     bssn::readParamFile(dump, MPI_COMM_WORLD);
     std::apply([](const auto&... e) { (e.check(), ...); }, entries);
     std::remove(dump);
+
+    // the reader hands the block rule to dendrolib
+    if (!octree2BlockMirrorZ()) {
+        std::cout << "FAIL BSSN_BLOCKS_MIRROR_Z not set in dendrolib"
+                  << std::endl;
+        failures++;
+    }
 
     // the reader stamps the name each time, so only the stamps may differ
     const std::string& logBack = bssn::DENDRO_LOG_FILE;
