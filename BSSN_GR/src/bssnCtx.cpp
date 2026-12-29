@@ -3130,7 +3130,8 @@ void BSSNCtx::writeCceWorldtube() {
             cce_domain_coords);
 
         if (!m_uiMesh->getMPIRankGlobal()) {
-            cce_file = new cce_io::H5DatFile(CCE::CCE_OUTPUT_FILE);
+            const bool restored = bssn::BSSN_RESTORE_SOLVER != 0;
+            cce_file = new cce_io::H5DatFile(CCE::CCE_OUTPUT_FILE, restored);
             std::vector<std::string> legend(n_pts + 1);
             legend[0] = "time";
             for (unsigned int i = 0; i < n_pts; i++) {
@@ -3139,6 +3140,8 @@ void BSSNCtx::writeCceWorldtube() {
             for (const auto& name : bssn::cce::cce_dataset_names()) {
                 cce_file->create_dataset(name, legend);
             }
+            // rows from this time on are rewritten by this run
+            if (restored) cce_file->trim_from(m_uiTinfo._m_uiT);
         }
         cce_grid_initialized = true;
     }
