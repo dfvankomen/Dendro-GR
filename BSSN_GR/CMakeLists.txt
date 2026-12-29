@@ -329,6 +329,10 @@ if(BSSN_ENABLE_CCE)
   target_compile_definitions(bssnSolver PRIVATE BSSN_ENABLE_CCE)
   target_link_libraries(bssnSolver PRIVATE ${HDF5_C_LIBRARIES})
   target_include_directories(bssnSolver PRIVATE ${HDF5_INCLUDE_DIRS})
+  # a worldtube file continued after a kill and a restore; exits nonzero on fail
+  bssn_add_executable(testCceRestart src/testCceRestart.cpp src/cceWorldtube.cpp ${DENDRO_dendrolib_DIR}/IO/src/cceH5Dat.cpp)
+  target_link_libraries(testCceRestart PRIVATE ${HDF5_C_LIBRARIES})
+  target_include_directories(testCceRestart PRIVATE ${HDF5_INCLUDE_DIRS})
 endif()
 
 bssn_add_executable(tpid src/TPID.cpp)
