@@ -265,9 +265,9 @@ void bssnrhs(double **unzipVarsRHS, const double **uZipVars,
     const unsigned int n                 = sz[0] * sz[1] * sz[2];
 
 #ifdef DENDRO_USE_NEW_DERIVS
-    // Route this block's derivs through the explicit fallback if a puncture
-    // lies in it. Shared with physcon.cpp so the two cannot disagree.
-    const bool puncture_block = is_puncture_block(pmin, pmax, sz, PW);
+    // Route this block's derivs through the explicit fallback near a puncture.
+    // Shared with physcon.cpp so the two cannot disagree.
+    const bool puncture_block = begin_puncture_block(pmin, pmax, sz, PW);
     const bool bdy_second     = is_bdy_second_block(bflag);
 #else
     const bool bdy_second     = false;
@@ -286,7 +286,6 @@ void bssnrhs(double **unzipVarsRHS, const double **uZipVars,
     // clang-format off
     #include "bssnrhs_evar_derivs.h"
 #ifdef DENDRO_USE_NEW_DERIVS
-    if (puncture_block) set_block_explicit_derivs(true);
     if (bdy_second) set_block_explicit_second(true);
 #endif
 #if defined(BSSN_USE_CASCADE_AVX512_FUSED) ||      \
@@ -329,7 +328,7 @@ void bssnrhs(double **unzipVarsRHS, const double **uZipVars,
 #endif
 #ifdef DENDRO_USE_NEW_DERIVS
     // restore configured operators before KO/algebra (KO uses BSSN_DERIVS directly)
-    if (puncture_block) set_block_explicit_derivs(false);
+    if (puncture_block) end_puncture_block();
     if (bdy_second) set_block_explicit_second(false);
 #endif
     // clang-format on
