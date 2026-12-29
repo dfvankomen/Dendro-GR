@@ -131,6 +131,11 @@ option(BSSN_USE_GRAD_SET "Issue derivatives as one planned grad_set per variable
 if(BSSN_USE_GRAD_SET)
   add_definitions(-DBSSN_USE_GRAD_SET)
 endif()
+# the GPU kernels are fixed E6 stencils and the GPU context creates no derivative objects
+if(WITH_CUDA AND DENDRO_USE_NEW_DERIVS)
+  message(FATAL_ERROR "The GPU solver does not support DENDRO_USE_NEW_DERIVS: "
+    "configure with -DDENDRO_USE_NEW_DERIVS=OFF, or build the CPU solver with -DWITH_CUDA=OFF.")
+endif()
 if(DENDRO_USE_NEW_DERIVS)
   add_definitions(-DDENDRO_USE_NEW_DERIVS)
   message(STATUS "BSSN: dendrolib DendroDerivatives objects ENABLED (new derivs)")
