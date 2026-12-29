@@ -344,6 +344,16 @@ int main(int argc, char** argv) {
         ts::TSInfo ts_curr;
         // nothing to consume until the first GW step issues a copy
         bool is_gw_written = true;
+        // the GW output of the copied state, labelled with the copy's step
+        const auto write_gw_copy = [&]() {
+            ts_curr = bssnCtx->get_ts_info();
+            bssnCtx->set_ts_info(ts_gw_output);
+            bssnCtx->terminal_output();
+            bssnCtx->evolve_bh_loc();
+            bssnCtx->write_vtu();
+            bssnCtx->set_ts_info(ts_curr);
+            is_gw_written = true;
+        };
 
         double t1          = MPI_Wtime();
         while (ets->curr_time() < bssn::BSSN_RK_TIME_END) {
@@ -381,6 +391,12 @@ int main(int argc, char** argv) {
 
 #ifndef BSSN_PROFILE_SCALING_RUN
             bool did_d2h_sync = false;
+
+            // write a deferred GW copy before anything below overwrites it
+            if (!is_gw_written) {
+                cudaStreamSynchronize(s_gw);
+                write_gw_copy();
+            }
 
             // own cadence, like the CPU driver
             if (bssn::BSSN_REMESH_TEST_FREQ > 0 &&
@@ -471,14 +487,8 @@ int main(int argc, char** argv) {
             // GW extraction: tied to the async D2H, so it stays here. Only the
             // things that genuinely depend on the GW stream live in this block.
             if ((!is_gw_written) && (cudaStreamQuery(s_gw) == cudaSuccess)) {
-                ts_curr = bssnCtx->get_ts_info();
-                bssnCtx->set_ts_info(ts_gw_output);
-                bssnCtx->terminal_output();
-                bssnCtx->evolve_bh_loc();
-                bssnCtx->write_vtu();
-                bssnCtx->set_ts_info(ts_curr);
-                is_gw_written = true;
-                did_d2h_sync  = (ts_gw_output._m_uiStep == step);
+                write_gw_copy();
+                did_d2h_sync = true;
             }
 
             // own frequencies, like the CPU driver; D2H once per step
