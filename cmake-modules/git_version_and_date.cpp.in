@@ -4,6 +4,7 @@ namespace compile_info {
 
 const char *currGitHash = "@GIT_HASH@";
 const char *dirtyStatus = "@GIT_DIRTY@";
+const char *sourceTree = "@SOURCE_TREE@";
 const char *compileDate = "@COMPILE_DATE_TIME@";
 
 }  // namespace compile_info

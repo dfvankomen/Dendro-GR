@@ -180,7 +180,7 @@ jobs:
       - name: CMake Configuration (CUDA)
         # architecture is pinned because the runner has no GPU to detect from
         # build dir is relative to the checkout: in a container github.workspace
-        # is the host path, and CheckGit.cmake needs the repo above its cwd
+        # is the host path
         run: |
           cmake -S . -B build-cuda -G Ninja \
             -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} \

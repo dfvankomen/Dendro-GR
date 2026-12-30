@@ -41,6 +41,8 @@ void printGitInformation(int rank, std::vector<std::string> arg_s) {
                   << NRM << std::endl;
         std::cout << YLW << "  LATEST GIT HASH - " << compile_info::currGitHash
                   << compile_info::dirtyStatus << NRM << std::endl;
+        std::cout << YLW << "  SOURCE TREE - " << compile_info::sourceTree
+                  << NRM << std::endl;
     }
 
     for (size_t ii = 1; ii < arg_s.size(); ++ii) {

@@ -182,3 +182,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/DendroGROptions.cmake)
 
 add_subdirectory(BSSN_GR)
 add_subdirectory(Fluid)
+
+enable_testing()
+add_test(NAME git_stamp COMMAND ${CHECK_GIT_INCLUDE_PATH}/test_git_stamp.sh ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR})
+set_tests_properties(git_stamp PROPERTIES SKIP_RETURN_CODE 77)
