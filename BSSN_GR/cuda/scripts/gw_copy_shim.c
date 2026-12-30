@@ -1,5 +1,6 @@
 // LD_PRELOAD shim for test_gw_copy_ranks.sh: every stream poll answers "not
-// ready", so the timing of a copy never decides the test.
+// ready", so the timing of a copy never decides the test. A driver that does
+// not poll never calls it.
 //   GW_SHIM_FAST_RANK=r   except on rank r, which always answers "ready"
 #include <mpi.h>
 #include <stdlib.h>

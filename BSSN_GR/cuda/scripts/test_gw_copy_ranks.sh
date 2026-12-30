@@ -22,6 +22,12 @@ mpicc -shared -fPIC -o shim.so "$here/gw_copy_shim.c"
 ldd "$solver" | grep -q libcudart ||
     { echo "FAIL: $solver does not load a shared libcudart"; exit 1; }
 
+# a sed that matches nothing would test another cadence
+for key in BSSN_GW_EXTRACT_FREQ BSSN_REMESH_TEST_FREQ BSSN_DENDRO_GRAIN_SZ \
+    BSSN_PROFILE_FILE_PREFIX; do
+    grep -q "^$key *=" "$par" || { echo "FAIL: no $key in $par"; exit 1; }
+done
+
 # run NAME RANKS GW_FREQ GRAIN [ENV=VALUE...]
 run() {
     local name=$1 ranks=$2 freq=$3 grain=$4
@@ -72,6 +78,8 @@ check() {
 }
 
 run every 1 1 50 || { echo "FAIL: the oracle run, see $PWD/every.log"; exit 1; }
+last=$(tail -1 every_Constraints.dat | cut -f1)
+[ "$last" = 4 ] || { echo "FAIL: the last step is $last, not 4"; exit 1; }
 
 shim="LD_PRELOAD=$PWD/shim.so"
 rc=0; run end 1 2 50 $shim || rc=$?

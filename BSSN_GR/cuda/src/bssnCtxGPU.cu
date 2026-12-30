@@ -189,8 +189,8 @@ int BSSNCtxGPU::device_to_host_async(cudaStream_t s) {
     DVec& m_evar      = m_var[VL::CPU_EV];
     DVec& m_dptr_evar = m_var[VL::GPU_EV];
 
-    // the write comes after later steps have added to the accumulator, so
-    // close its window here; a copy not yet written keeps its minimum
+    // the copied state closes the MIN_DET_GT window; a copy not yet written
+    // keeps its minimum
     const double noMinDet = std::numeric_limits<double>::max();
     double devMinDet      = noMinDet;
     GPUDevice::device_to_host<double>(&devMinDet, m_dptr_min_det, 1);

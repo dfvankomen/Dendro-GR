@@ -449,10 +449,7 @@ int main(int argc, char** argv) {
                         << "\tcurrent time :" << ets->curr_time()
                         << "\t dt:" << ets->ts_size() << "\t" << std::endl;
                 bssnCtx->device_to_host_async(s_gw);
-                // Every rank waits and writes here: the write is collective,
-                // so it cannot depend on when one rank's copy ends. Deferring
-                // it gains nothing, since the evolution's default stream waits
-                // for the copy anyway.
+                // wait on every rank: the write below is collective
                 cudaStreamSynchronize(s_gw);
                 bssnCtx->terminal_output();
                 bssnCtx->evolve_bh_loc();
