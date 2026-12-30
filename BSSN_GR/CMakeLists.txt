@@ -341,6 +341,9 @@ if(WITH_CUDA)
   bssn_add_cuda_executable(testRestoreNoHistoryCUDA cuda/src/testRestoreNoHistory.cu cuda/src/bssnCtxGPU.cu)
   # takes a par file; writes and reads back its own constraint file
   bssn_add_cuda_executable(testMinDetSnapshot cuda/src/testMinDetSnapshot.cu cuda/src/bssnCtxGPU.cu)
+  # takes a par file; CPU and GPU start from the same mesh; exits nonzero on fail
+  bssn_add_cuda_executable(testInitGridRefModeCUDA cuda/src/testInitGridRefMode.cu cuda/src/testInitGridRefModeCpu.cpp
+      cuda/src/bssnCtxGPU.cu src/bssnAEH.cpp src/bssnCtx.cpp)
 endif()
 
 # # set(SOURCE_FILES src/gr_scaling.cpp include/gr.h ${BSSN_INC} ${BSSN_SRC} ${CUDA_GR_INCLUDE_H} ${CUDA_GR_SRC_CPP})

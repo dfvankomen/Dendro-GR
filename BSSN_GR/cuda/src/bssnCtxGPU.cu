@@ -243,10 +243,12 @@ int BSSNCtxGPU::initialize() {
     do {
         this->unzip(m_evar, m_evar_unz, bssn::BSSN_ASYNC_COMM_K);
         m_evar_unz.to_2d(unzipVar);
-        // isRefine=this->is_remesh();
-        //  enforce WMAR refinement based refinement initially.
+        // as in BSSNCtx::initialize: the key picks the set refinement mode,
+        // otherwise the initial grid converges with WAMR
         if (max_iter == 0)
             isRefine = false;
+        else if (bssn::BSSN_USE_SET_REF_MODE_FOR_INITIAL_CONVERGE)
+            isRefine = this->is_remesh();
         else
             isRefine =
                 bssn::isReMeshWAMR(m_uiMesh, (const double**)unzipVar,
