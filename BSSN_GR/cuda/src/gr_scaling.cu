@@ -90,19 +90,8 @@ int bssn_driver(MPI_Comm comm, unsigned int num_step, unsigned int warm_up,
                      "========"
                   << std::endl;
         std::cout << "lmin: " << lmin << " lmax:" << lmax << std::endl;
-        std::cout << "dx: "
-                  << (bssn::min_domain_width() *
-                      ((1u << (m_uiMaxDepth - lmax)) /
-                       ((double)bssn::BSSN_ELE_ORDER)) /
-                      ((double)(1u << (m_uiMaxDepth))))
-                  << std::endl;
-        std::cout << "dt: "
-                  << bssn::BSSN_CFL_FACTOR *
-                         (bssn::min_domain_width() *
-                          ((1u << (m_uiMaxDepth - lmax)) /
-                           ((double)bssn::BSSN_ELE_ORDER)) /
-                          ((double)(1u << (m_uiMaxDepth))))
-                  << std::endl;
+        std::cout << "dx: " << bssn::finest_dx(lmax) << std::endl;
+        std::cout << "dt: " << bssn::cfl_dt(lmax) << std::endl;
         std::cout << "ts mode: " << ts_mode << std::endl;
         std::cout << "========================================================="
                      "======================================================"
@@ -110,16 +99,9 @@ int bssn_driver(MPI_Comm comm, unsigned int num_step, unsigned int warm_up,
     }
 
     // calculate the minimum dx
-    bssn::BSSN_CURRENT_MIN_DX =
-        (bssn::min_domain_width() *
-         ((1u << (m_uiMaxDepth - lmax)) / ((double)bssn::BSSN_ELE_ORDER)) /
-         ((double)(1u << (m_uiMaxDepth))));
+    bssn::BSSN_CURRENT_MIN_DX = bssn::finest_dx(lmax);
 
-    bssn::BSSN_RK45_TIME_STEP_SIZE =
-        bssn::BSSN_CFL_FACTOR *
-        (bssn::min_domain_width() *
-         ((1u << (m_uiMaxDepth - lmax)) / ((double)bssn::BSSN_ELE_ORDER)) /
-         ((double)(1u << (m_uiMaxDepth))));
+    bssn::BSSN_RK45_TIME_STEP_SIZE = bssn::cfl_dt(lmax);
     tmpNodes.clear();
 
     // enable block adaptivity disable remesh.

@@ -34,10 +34,7 @@
 static double cfl_time_step(const ot::Mesh* pMesh) {
     unsigned int lmin, lmax;
     pMesh->computeMinMaxLevel(lmin, lmax);
-    return bssn::BSSN_CFL_FACTOR *
-           (bssn::min_domain_width() *
-            ((1u << (m_uiMaxDepth - lmax)) / ((double)bssn::BSSN_ELE_ORDER)) /
-            ((double)(1u << (m_uiMaxDepth))));
+    return bssn::cfl_dt(lmax);
 }
 
 // one row per accepted step of the embedded RK error control
@@ -451,19 +448,8 @@ int main(int argc, char** argv) {
                      "========"
                   << std::endl;
         std::cout << "lmin: " << lmin << " lmax:" << lmax << std::endl;
-        std::cout << "dx: "
-                  << (bssn::min_domain_width() *
-                      ((1u << (m_uiMaxDepth - lmax)) /
-                       ((double)bssn::BSSN_ELE_ORDER)) /
-                      ((double)(1u << (m_uiMaxDepth))))
-                  << std::endl;
-        std::cout << "dt: "
-                  << bssn::BSSN_CFL_FACTOR *
-                         (bssn::min_domain_width() *
-                          ((1u << (m_uiMaxDepth - lmax)) /
-                           ((double)bssn::BSSN_ELE_ORDER)) /
-                          ((double)(1u << (m_uiMaxDepth))))
-                  << std::endl;
+        std::cout << "dx: " << bssn::finest_dx(lmax) << std::endl;
+        std::cout << "dt: " << bssn::cfl_dt(lmax) << std::endl;
         std::cout << "ts mode: " << ts_mode << std::endl;
         std::cout << "========================================================="
                      "======================================================"
@@ -471,16 +457,9 @@ int main(int argc, char** argv) {
     }
 
     // calculate the minimum dx
-    bssn::BSSN_CURRENT_MIN_DX =
-        (bssn::min_domain_width() *
-         ((1u << (m_uiMaxDepth - lmax)) / ((double)bssn::BSSN_ELE_ORDER)) /
-         ((double)(1u << (m_uiMaxDepth))));
+    bssn::BSSN_CURRENT_MIN_DX = bssn::finest_dx(lmax);
 
-    bssn::BSSN_RK45_TIME_STEP_SIZE =
-        bssn::BSSN_CFL_FACTOR *
-        (bssn::min_domain_width() *
-         ((1u << (m_uiMaxDepth - lmax)) / ((double)bssn::BSSN_ELE_ORDER)) /
-         ((double)(1u << (m_uiMaxDepth))));
+    bssn::BSSN_RK45_TIME_STEP_SIZE = bssn::cfl_dt(lmax);
     tmpNodes.clear();
 
     if (ts_mode == 1) {
@@ -701,19 +680,10 @@ int main(int argc, char** argv) {
                                lmax);
 
                     // calculate the minimum dx
-                    bssn::BSSN_CURRENT_MIN_DX =
-                        (bssn::min_domain_width() *
-                         ((1u << (m_uiMaxDepth - lmax)) /
-                          ((double)bssn::BSSN_ELE_ORDER)) /
-                         ((double)(1u << (m_uiMaxDepth))));
+                    bssn::BSSN_CURRENT_MIN_DX = bssn::finest_dx(lmax);
 
                     // calculate time step size
-                    bssn::BSSN_RK45_TIME_STEP_SIZE =
-                        bssn::BSSN_CFL_FACTOR *
-                        (bssn::min_domain_width() *
-                         ((1u << (m_uiMaxDepth - lmax)) /
-                          ((double)bssn::BSSN_ELE_ORDER)) /
-                         ((double)(1u << (m_uiMaxDepth))));
+                    bssn::BSSN_RK45_TIME_STEP_SIZE = bssn::cfl_dt(lmax);
                     if (ets->error_control() == ts::ETSErrCtrl::ADAPTIVE) {
                         // new cap; the current dt is clamped to it
                         ets->set_dt_max(bssn::BSSN_RK45_TIME_STEP_SIZE);

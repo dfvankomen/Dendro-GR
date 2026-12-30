@@ -35,6 +35,18 @@
 using json = nlohmann::json;
 namespace bssn {
 
+/** @brief grid spacing of level `lmax`, on the narrowest axis of the domain */
+inline double finest_dx(unsigned int lmax) {
+    return (min_domain_width() *
+            ((1u << (m_uiMaxDepth - lmax)) / ((double)BSSN_ELE_ORDER)) /
+            ((double)(1u << (m_uiMaxDepth))));
+}
+
+/** @brief CFL time step for level `lmax` */
+inline double cfl_dt(unsigned int lmax) {
+    return BSSN_CFL_FACTOR * finest_dx(lmax);
+}
+
 /**
  * @brief: Prints compile information, including Git Hash and Compile Date
  *
