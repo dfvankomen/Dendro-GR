@@ -321,6 +321,7 @@ struct ParameterInformation {
 
 // Sets BSSN_CAHD_ETIENNE and, for that form, puts its coefficient in
 // BSSN_CAHD_C.
+// CITE: Etienne 2024, arXiv:2404.01137
 static void resolve_cahd_form() {
     BSSN_CAHD_ETIENNE = false;
     if (BSSN_CAHD_FORM != "etienne") {
@@ -333,6 +334,12 @@ static void resolve_cahd_form() {
                 "BSSN_CAHD_ETIENNE_C needs BSSN_CAHD_FORM = \"etienne\"");
         return;
     }
+#if !defined(BSSN_ENABLE_SSL_HD) || defined(BSSN_USE_CASCADE) || \
+    defined(BSSN_USE_NAIVE) || defined(BSSN_ENABLE_CUDA)
+    throw std::runtime_error(
+        "BSSN_CAHD_FORM = \"etienne\": this build's right-hand side has no "
+        "such damping");
+#endif
     if (BSSN_CAHD_ETIENNE_C < 0) {
         // C is a production-form value: an Etienne-scale one (0.96 for 0.06 at
         // CFL 0.25) in that key would be divided by CFL^2 again
@@ -356,7 +363,13 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
 
     auto parFile = toml::parse(fName);
     std::unordered_set<std::string> used_params;
-    std::vector<std::string> unused_aeh_params;
+    std::vector<std::string> unused_section_params;
+    auto list_unknown = [&](const std::string& section,
+                            const std::unordered_set<std::string>& known) {
+        for (const auto& [key, _] : parFile[section].as_table())
+            if (!known.count(key))
+                unused_section_params.push_back(section + "." + key);
+    };
 
     // BSSN_RK_TYPE may be given as a method-name string (e.g. "RK6_TSRK");
     // normalize it to its integer id so the generic reader below is unchanged.
@@ -403,8 +416,8 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
     auto set_param = [&](auto& pardata, const ParameterInformation& param) {
         // so, if it has the key then we set it, if not we print a warning
         if (pardata.contains(param.key)) {
-            // insert the key as used:
-            used_params.insert(param.key);
+            // a section's keys are checked by list_unknown
+            if (&pardata == &parFile) used_params.insert(param.key);
             if (auto* p =
                     std::any_cast<std::reference_wrapper<std::vector<int>>>(
                         &param.value_reference)) {
@@ -548,12 +561,7 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
         {"BSSN_GRID_MAX_X", bssn::BSSN_GRID_MAX_X},
         {"BSSN_GRID_MAX_Y", bssn::BSSN_GRID_MAX_Y},
         {"BSSN_GRID_MAX_Z", bssn::BSSN_GRID_MAX_Z},
-        {"ETA_CONST", bssn::ETA_CONST},
-        {"ETA_R0", bssn::ETA_R0},
-        {"ETA_DAMPING", bssn::ETA_DAMPING},
-        {"ETA_DAMPING_EXP", bssn::ETA_DAMPING_EXP},
         {"CHI_FLOOR", bssn::CHI_FLOOR},
-        {"BSSN_TRK0", bssn::BSSN_TRK0},
         {"KO_DISS_SIGMA", bssn::KO_DISS_SIGMA},
         {"BSSN_NOISE_AMP", bssn::BSSN_NOISE_AMP, UseInitialValue},
 #ifdef DENDRO_USE_NEW_DERIVS
@@ -600,7 +608,6 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
         {"BSSN_BLOCKS_MIRROR_Z", bssn::BSSN_BLOCKS_MIRROR_Z, UseInitialValue},
         {"BSSN_SOMMERFELD_LAYERS", bssn::BSSN_SOMMERFELD_LAYERS,
          UseInitialValue},
-        {"BSSN_ETA_R0", bssn::BSSN_ETA_R0},
         // eta power 0 is added later
         {"BSSN_USE_WAVELET_TOL_FUNCTION", bssn::BSSN_USE_WAVELET_TOL_FUNCTION},
         {"BSSN_WAVELET_TOL", bssn::BSSN_WAVELET_TOL},
@@ -662,6 +669,13 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
         {"RIT_ETA_OUTER", bssn::RIT_ETA_OUTER, UseInitialValue},
         {"RIT_ETA_CENTRAL", bssn::RIT_ETA_CENTRAL, UseInitialValue},
         {"RIT_ETA_WIDTH", bssn::RIT_ETA_WIDTH, UseInitialValue},
+        // the evolution ignores these (see ignored_keys below)
+        {"ETA_CONST", bssn::ETA_CONST, UseInitialValue},
+        {"ETA_R0", bssn::ETA_R0, UseInitialValue},
+        {"ETA_DAMPING", bssn::ETA_DAMPING, UseInitialValue},
+        {"ETA_DAMPING_EXP", bssn::ETA_DAMPING_EXP, UseInitialValue},
+        {"BSSN_ETA_R0", bssn::BSSN_ETA_R0, UseInitialValue},
+        {"BSSN_TRK0", bssn::BSSN_TRK0, UseInitialValue},
         {"BSSN_KO_SIGMA_SCALE_BY_CONFORMAL",
          bssn::BSSN_KO_SIGMA_SCALE_BY_CONFORMAL, UseInitialValue},
         {"BSSN_KO_SIGMA_SCALE_BY_CONFORMAL_POST_MERGER_ONLY",
@@ -794,6 +808,9 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
                                parFile["BSSN_BH2"]["SPIN_PHI"].as_floating());
     used_params.insert("BSSN_BH1");
     used_params.insert("BSSN_BH2");
+    for (const char* bh : {"BSSN_BH1", "BSSN_BH2"})
+        list_unknown(bh, {"MASS", "X", "Y", "Z", "V_X", "V_Y", "V_Z", "SPIN",
+                          "SPIN_THETA", "SPIN_PHI"});
 
     resolve_cahd_form();
     if (parFile.contains("BSSN_TIME_STEPPER")) {
@@ -839,14 +856,18 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
     used_params.insert("BSSN_LAMBDA");
     used_params.insert("BSSN_LAMBDA_F");
 
-    bssn::BSSN_XI[0] = (unsigned int)parFile["BSSN_XI"][0].as_integer();
-    bssn::BSSN_XI[1] = (unsigned int)parFile["BSSN_XI"][1].as_integer();
-    bssn::BSSN_XI[2] = (unsigned int)parFile["BSSN_XI"][2].as_integer();
-    used_params.insert("BSSN_XI");
+    if (parFile.contains("BSSN_XI")) {
+        bssn::BSSN_XI[0] = (unsigned int)parFile["BSSN_XI"][0].as_integer();
+        bssn::BSSN_XI[1] = (unsigned int)parFile["BSSN_XI"][1].as_integer();
+        bssn::BSSN_XI[2] = (unsigned int)parFile["BSSN_XI"][2].as_integer();
+        used_params.insert("BSSN_XI");
+    }
 
-    bssn::BSSN_ETA_POWER[0] = parFile["BSSN_ETA_POWER"][0].as_floating();
-    bssn::BSSN_ETA_POWER[1] = parFile["BSSN_ETA_POWER"][1].as_floating();
-    used_params.insert("BSSN_ETA_POWER");
+    if (parFile.contains("BSSN_ETA_POWER")) {
+        bssn::BSSN_ETA_POWER[0] = parFile["BSSN_ETA_POWER"][0].as_floating();
+        bssn::BSSN_ETA_POWER[1] = parFile["BSSN_ETA_POWER"][1].as_floating();
+        used_params.insert("BSSN_ETA_POWER");
+    }
 
     if (BSSN_NUM_REFINE_VARS > BSSN_NUM_VARS) {
         std::cout << "Error[parameter file]: Number of refine variables should "
@@ -969,6 +990,7 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
     TPID::center_offset[1] = parFile["TPID_CENTER_OFFSET"]["Y"].as_floating();
     TPID::center_offset[2] = parFile["TPID_CENTER_OFFSET"]["Z"].as_floating();
     used_params.insert("TPID_CENTER_OFFSET");
+    list_unknown("TPID_CENTER_OFFSET", {"X", "Y", "Z"});
 
     // extractio parameters that need to be read separately
     if (GW::BSSN_GW_NUM_RADAII == 0 ||
@@ -1108,12 +1130,9 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
             set_param(aeh_pars, param);
         }
 
-        for (const auto& [key, _] : aeh_pars.as_table()) {
-            const bool known = std::any_of(
-                aehParsList.begin(), aehParsList.end(),
-                [&](const ParameterInformation& p) { return p.key == key; });
-            if (!known) unused_aeh_params.push_back("AEH_PARAMS." + key);
-        }
+        std::unordered_set<std::string> known;
+        for (const auto& param : aehParsList) known.insert(param.key);
+        list_unknown("AEH_PARAMS", known);
 
         used_params.insert("AEH_PARAMS");
     }
@@ -1155,6 +1174,10 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
         for (const auto& param : cceParsList) {
             set_param(cce_pars, param);
         }
+
+        std::unordered_set<std::string> known;
+        for (const auto& param : cceParsList) known.insert(param.key);
+        list_unknown("CCE_PARAMS", known);
 
         used_params.insert("CCE_PARAMS");
     }
@@ -1280,8 +1303,44 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
         }
     }
 
+#if !defined(BSSN_ENABLE_CUDA) && \
+    (defined(BSSN_ENABLE_SSL_HD) || \
+     !(defined(USE_ROCHESTER_GAUGE) || defined(USE_ETA_FUNC)))
+    // gauge keys that no right-hand side of this build reads. ETA_CONST also
+    // scales compute_lts_ts_offset, which only the ExplicitNUTS stepper calls
+    std::vector<std::string> ignored_keys;
+    auto check_ignored = [&](const char* key, bool matches_run) {
+        if (parFile.contains(key) && !matches_run)
+            ignored_keys.push_back(std::string(key) + " = " +
+                                   toml::format(parFile[key]));
+    };
+    check_ignored("ETA_CONST", bssn::ETA_CONST == bssn::RIT_ETA_CENTRAL);
+    check_ignored("ETA_R0", bssn::ETA_R0 == bssn::RIT_ETA_WIDTH);
+    for (const char* key :
+         {"ETA_DAMPING", "ETA_DAMPING_EXP", "BSSN_ETA_R0", "BSSN_ETA_POWER"})
+        check_ignored(key, false);
+    check_ignored("BSSN_XI", !bssn::BSSN_XI[0] && !bssn::BSSN_XI[1] &&
+                                 !bssn::BSSN_XI[2]);
+    check_ignored("BSSN_TRK0", bssn::BSSN_TRK0 == 0.0);
+    if (!ignored_keys.empty() && rank == 0) {
+        std::cout << YLW
+                  << "WARNING: the evolution ignores these gauge keys of the "
+                     "TOML file:"
+                  << std::endl;
+        for (const auto& key : ignored_keys)
+            std::cout << "\t -- " << key << std::endl;
+        std::cout << "\tThe CPU kernels damp the shift with eta = " << bssn::RIT_ETA_OUTER
+                  << " + " << bssn::RIT_ETA_CENTRAL - bssn::RIT_ETA_OUTER
+                  << " exp(-(r/" << bssn::RIT_ETA_WIDTH
+                  << ")^4), set by RIT_ETA_OUTER, RIT_ETA_CENTRAL and "
+                     "RIT_ETA_WIDTH; the GPU kernels have 0.25, 2 and 40 "
+                     "compiled in."
+                  << NRM << std::endl;
+    }
+#endif
+
     // find the unused ones
-    std::vector<std::string> unused_params = unused_aeh_params;
+    std::vector<std::string> unused_params = unused_section_params;
     for (const auto& key : all_params_in_parfile) {
         if (used_params.find(key) == used_params.end()) {
             unused_params.push_back(key);

@@ -204,6 +204,13 @@ std::vector<std::string> gpuIgnoredTerms() {
         add("BSSN_KO_SIGMA_SCALE_BY_CONFORMAL", 1, "CAKO");
     if (bssn::BSSN_KO_SIGMA_SCALE_BY_CONFORMAL_POST_MERGER_ONLY)
         add("BSSN_KO_SIGMA_SCALE_BY_CONFORMAL_POST_MERGER_ONLY", 1, "CAKO");
+    // the kernels have the default shift damping profile compiled in
+    if (bssn::RIT_ETA_OUTER != 0.25)
+        add("RIT_ETA_OUTER", bssn::RIT_ETA_OUTER, "kernels use 0.25");
+    if (bssn::RIT_ETA_CENTRAL != 2.0)
+        add("RIT_ETA_CENTRAL", bssn::RIT_ETA_CENTRAL, "kernels use 2");
+    if (bssn::RIT_ETA_WIDTH != 40.0)
+        add("RIT_ETA_WIDTH", bssn::RIT_ETA_WIDTH, "kernels use 40");
     return ignored;
 }
 

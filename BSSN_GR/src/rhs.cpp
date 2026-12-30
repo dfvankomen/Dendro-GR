@@ -226,9 +226,8 @@ void bssnrhs(double **unzipVarsRHS, const double **uZipVars,
     const double dx_i                    = std::min({hx, hy, hz});
     // dx_min is the minimum resolution of the entire grid
     const double dx_min                  = bssn::BSSN_CURRENT_MIN_DX;
-    // the generated term is C chi dx_i^2 / (dt (1 + 10 dx_i^2)) H; for the
-    // Etienne form, C chi (dt dx_i / dx_min) H, it is given the dt that makes
-    // the two equal
+    // the generated term is C chi dx_i^2 / (dt (1 + 10 dx_i^2)) H; this dt
+    // turns it into the Etienne form, C chi (dt dx_i / dx_min) H
     const double dt =
         bssn::BSSN_CAHD_ETIENNE
             ? dx_i * dx_min /

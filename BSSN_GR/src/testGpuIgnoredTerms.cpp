@@ -56,7 +56,13 @@ int main(int argc, char** argv) {
     expect("cako post-merger",
            {"BSSN_KO_SIGMA_SCALE_BY_CONFORMAL_POST_MERGER_ONLY = 1 (CAKO)"});
 
-    std::cout << (failures ? "FAILED" : "PASS") << " testGpuIgnoredTerms: 4 "
+    bssn::BSSN_KO_SIGMA_SCALE_BY_CONFORMAL_POST_MERGER_ONLY = false;
+    bssn::RIT_ETA_CENTRAL                                   = 1.0;
+    bssn::RIT_ETA_WIDTH                                     = 30.0;
+    expect("shift damping", {"RIT_ETA_CENTRAL = 1 (kernels use 2)",
+                             "RIT_ETA_WIDTH = 30 (kernels use 40)"});
+
+    std::cout << (failures ? "FAILED" : "PASS") << " testGpuIgnoredTerms: 5 "
               << "cases, " << failures << " wrong" << std::endl;
     MPI_Finalize();
     return failures ? 1 : 0;

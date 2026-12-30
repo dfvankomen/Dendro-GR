@@ -363,6 +363,9 @@ bssn_add_executable(testCheckpointWithdraw src/testCheckpointWithdraw.cpp src/bs
 if(BSSN_RK_FUSE AND DENDRO_HYBRID_OMP AND DENDRO_ZIP_PLAN AND NOT BSSN_ENABLE_CUDA)
   bssn_add_executable(testRkUpdateInRhs src/testRkUpdateInRhs.cpp src/bssnAEH.cpp src/bssnCtx.cpp)
 endif()
+# what the par reader says about ignored and unknown keys, and the constraint
+# damping form; takes a par file, one rank, exits nonzero on fail
+bssn_add_executable(testParWarnings src/testParWarnings.cpp)
 # negative values for unsigned par keys are rejected; exits nonzero on fail
 bssn_add_executable(testNegativeUnsigned src/testNegativeUnsigned.cpp)
 # which blocks is_puncture_block marks, puncture on a face, an edge and a corner; exits nonzero on fail
