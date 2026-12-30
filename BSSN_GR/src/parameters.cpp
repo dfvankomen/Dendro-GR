@@ -55,6 +55,9 @@ double BSSN_EPSILON_CAKO_GAUGE                         = 0.99;
 double BSSN_EPSILON_CAKO_OTHER                         = 0.3;
 bool BSSN_CAKO_ENABLED                                 = false;
 double BSSN_CAHD_C                                     = 0.0;
+std::string BSSN_CAHD_FORM                             = "";
+double BSSN_CAHD_ETIENNE_C                             = -1.0;
+bool BSSN_CAHD_ETIENNE                                 = false;
 
 double BSSN_LOAD_IMB_TOL                               = 0.1;
 unsigned int BSSN_SPLIT_FIX                            = 2;
@@ -315,6 +318,36 @@ struct ParameterInformation {
           value_reference(std::ref(var)),
           default_value(var) {}
 };
+
+// Sets BSSN_CAHD_ETIENNE and, for that form, puts its coefficient in
+// BSSN_CAHD_C.
+static void resolve_cahd_form() {
+    BSSN_CAHD_ETIENNE = false;
+    if (BSSN_CAHD_FORM != "etienne") {
+        if (!BSSN_CAHD_FORM.empty() && BSSN_CAHD_FORM != "production")
+            throw std::runtime_error(
+                "BSSN_CAHD_FORM must be \"etienne\" or \"production\", not \"" +
+                BSSN_CAHD_FORM + "\"");
+        if (BSSN_CAHD_ETIENNE_C >= 0)
+            throw std::runtime_error(
+                "BSSN_CAHD_ETIENNE_C needs BSSN_CAHD_FORM = \"etienne\"");
+        return;
+    }
+    if (BSSN_CAHD_ETIENNE_C < 0) {
+        // C is a production-form value: an Etienne-scale one (0.96 for 0.06 at
+        // CFL 0.25) in that key would be divided by CFL^2 again
+        if (BSSN_CAHD_C > 0.2)
+            throw std::runtime_error(
+                "BSSN_CAHD_C = " + std::to_string(BSSN_CAHD_C) +
+                " looks like an Etienne-form coefficient; set "
+                "BSSN_CAHD_ETIENNE_C for that form");
+        // the same damping as the production form on the finest level
+        BSSN_CAHD_ETIENNE_C =
+            std::max(BSSN_CAHD_C, 0.0) / (BSSN_CFL_FACTOR * BSSN_CFL_FACTOR);
+    }
+    BSSN_CAHD_C       = BSSN_CAHD_ETIENNE_C;
+    BSSN_CAHD_ETIENNE = true;
+}
 
 void readParamTOMLFile(const char* fName, MPI_Comm comm) {
     int rank, npes;
@@ -639,6 +672,8 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
         {"BSSN_EPSILON_CAKO_OTHER", bssn::BSSN_EPSILON_CAKO_OTHER,
          UseInitialValue},
         {"BSSN_CAHD_C", bssn::BSSN_CAHD_C, UseInitialValue},
+        {"BSSN_CAHD_FORM", bssn::BSSN_CAHD_FORM, UseInitialValue},
+        {"BSSN_CAHD_ETIENNE_C", bssn::BSSN_CAHD_ETIENNE_C, UseInitialValue},
         // lambda and xi are added later
         {"BSSN_ELE_ORDER", bssn::BSSN_ELE_ORDER, UseInitialValue},
         {"BSSN_HYBRID_RHS_SCHEDULE", bssn::BSSN_HYBRID_RHS_SCHEDULE,
@@ -759,6 +794,15 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
                                parFile["BSSN_BH2"]["SPIN_PHI"].as_floating());
     used_params.insert("BSSN_BH1");
     used_params.insert("BSSN_BH2");
+
+    resolve_cahd_form();
+    if (parFile.contains("BSSN_TIME_STEPPER")) {
+        const std::string stepper = parFile["BSSN_TIME_STEPPER"].as_string();
+        if (stepper != "global")
+            throw std::runtime_error("BSSN_TIME_STEPPER = \"" + stepper +
+                                     "\": this build has only \"global\"");
+        used_params.insert("BSSN_TIME_STEPPER");
+    }
 
     // update some values based on the ONLY param
     if (bssn::BSSN_KO_SIGMA_SCALE_BY_CONFORMAL_POST_MERGER_ONLY) {
@@ -1469,6 +1513,8 @@ void writeParamTOMLFile(const char* fName, MPI_Comm comm) {
             {"BSSN_EPSILON_CAKO_GAUGE", bssn::BSSN_EPSILON_CAKO_GAUGE},
             {"BSSN_EPSILON_CAKO_OTHER", bssn::BSSN_EPSILON_CAKO_OTHER},
             {"BSSN_CAHD_C", bssn::BSSN_CAHD_C},
+            {"BSSN_CAHD_FORM", bssn::BSSN_CAHD_FORM},
+            {"BSSN_CAHD_ETIENNE_C", bssn::BSSN_CAHD_ETIENNE_C},
             {"BSSN_ELE_ORDER", bssn::BSSN_ELE_ORDER},
             {"BSSN_CFL_FACTOR", bssn::BSSN_CFL_FACTOR},
             {"BSSN_VTU_Z_SLICE_ONLY", bssn::BSSN_VTU_Z_SLICE_ONLY},

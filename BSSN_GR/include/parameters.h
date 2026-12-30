@@ -179,6 +179,16 @@ extern bool BSSN_CAKO_ENABLED;
 /** @brief the parameter that controls the CAHD strength */
 extern double BSSN_CAHD_C;
 
+/**@brief CAHD form: "production" (C dx^2 / dt) or "etienne"
+ * (C dt dx / dx_min); empty = production*/
+extern std::string BSSN_CAHD_FORM;
+
+/**@brief Etienne-form coefficient; < 0 = BSSN_CAHD_C / CFL^2*/
+extern double BSSN_CAHD_ETIENNE_C;
+
+/**@brief whether the run damps with the Etienne form (set by the par reader)*/
+extern bool BSSN_CAHD_ETIENNE;
+
 /**@brief min bh domain add these to the parameter file.*/
 extern double BSSN_COMPD_MIN[3];
 /**@brief min bh domain @todo add these to the parameter file. */

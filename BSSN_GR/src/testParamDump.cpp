@@ -56,6 +56,8 @@ int main(int argc, char** argv) {
 
     auto entries = std::make_tuple(
         Entry<double>("BSSN_NOISE_AMP", bssn::BSSN_NOISE_AMP, 0.125),
+        Entry<Str>("BSSN_CAHD_FORM", bssn::BSSN_CAHD_FORM, "etienne"),
+        Entry<double>("BSSN_CAHD_ETIENNE_C", bssn::BSSN_CAHD_ETIENNE_C, 0.25),
         Entry<bool>("BSSN_BLOCKS_MIRROR_Z", bssn::BSSN_BLOCKS_MIRROR_Z, true),
         Entry<Str>("BSSN_HYBRID_RHS_SCHEDULE", bssn::BSSN_HYBRID_RHS_SCHEDULE,
                    "static,4"),
