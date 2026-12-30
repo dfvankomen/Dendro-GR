@@ -184,13 +184,8 @@ int main(int argc, char** argv) {
         std::cout << RED << "  Compiled without BSSN_ENABLE_VTU_OUTPUT" << NRM
                   << std::endl;
 #endif
-#ifdef BSSN_ETA_FUNCTION
-        std::cout << GRN << "  Compiled with  BSSN_ETA_FUNCTION" << NRM
-                  << std::endl;
-#else
-        std::cout << RED << "  Compiled without  BSSN_ETA_FUNCTION" << NRM
-                  << std::endl;
-#endif
+        std::cout << GRN << "  RHS source: " << BSSN_RHS_SOURCE
+                  << ", options ON:" << BSSN_RHS_OPTIONS_ON << NRM << std::endl;
 #ifdef BSSN_EXTRACT_BH_LOCATIONS
         std::cout << GRN << "  Compiled with  BSSN_EXTRACT_BH_LOCATIONS" << NRM
                   << std::endl;
@@ -213,13 +208,6 @@ int main(int argc, char** argv) {
         std::cout << RED
                   << "  Compiled without  BSSN_EXTRACT_GRAVITATIONAL_WAVES"
                   << NRM << std::endl;
-#endif
-#ifdef BSSN_GAUGE_ROCHESTER
-        std::cout << GRN << "  Compiled with  BSSN_GAUGE_ROCHESTER" << NRM
-                  << std::endl;
-#else
-        std::cout << RED << "  Compiled without  BSSN_GAUGE_ROCHESTER" << NRM
-                  << std::endl;
 #endif
 #ifdef BSSN_KERR_SCHILD_TEST
         std::cout << GRN << "  Compiled with  BSSN_KERR_SCHILD_TEST" << NRM
