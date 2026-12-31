@@ -20,9 +20,12 @@ constexpr unsigned int STEP      = 1u << (MAX_DEPTH - REG_LEV);
 // the domain is [-8, 8]^3, so one unit of length is 4 octree units
 constexpr double HALF_WIDTH      = 8.0;
 
-int checkBox(double hx, double hy, double hz) {
+// half-widths and center
+int checkBox(double hx, double hy, double hz, double cx = 0, double cy = 0,
+             double cz = 0) {
     std::vector<ot::TreeNode> nodes;
-    bssn::blockAdaptiveOctree(nodes, Point(-hx, -hy, -hz), Point(hx, hy, hz),
+    bssn::blockAdaptiveOctree(nodes, Point(cx - hx, cy - hy, cz - hz),
+                              Point(cx + hx, cy + hy, cz + hz),
                               REG_LEV, MAX_DEPTH, MPI_COMM_SELF);
 
     unsigned int lo[3] = {~0u, ~0u, ~0u}, hi[3] = {0, 0, 0};
@@ -36,10 +39,10 @@ int checkBox(double hx, double hy, double hz) {
 
     int wrong           = 0;
     size_t count        = 1;
-    const double half[] = {hx, hy, hz};
+    const double half[] = {hx, hy, hz}, mid[] = {cx, cy, cz};
     for (int d = 0; d < 3; d++) {
-        const unsigned int wantLo = 4 * (HALF_WIDTH - half[d]);
-        const unsigned int wantHi = 4 * (HALF_WIDTH + half[d]);
+        const unsigned int wantLo = 4 * (HALF_WIDTH + mid[d] - half[d]);
+        const unsigned int wantHi = 4 * (HALF_WIDTH + mid[d] + half[d]);
         count *= (wantHi - wantLo) / STEP;
         if (lo[d] != wantLo || hi[d] != wantHi) {
             std::cout << "FAIL box (" << hx << ", " << hy << ", " << hz
@@ -72,12 +75,13 @@ int main(int argc, char** argv) {
     }
     _InitializeHcurve(3);
 
-    // cubic, wider in x, wider in y
+    // cubic, wider in x, wider in y, off the origin
     const int wrong =
-        checkBox(4, 4, 4) + checkBox(6, 3, 1) + checkBox(3, 6, 1);
+        checkBox(4, 4, 4) + checkBox(6, 3, 1) + checkBox(3, 6, 1) +
+        checkBox(3, 2, 1, 1, -2, 3);
 
     std::cout << (wrong ? "FAILED" : "PASS")
-              << " testBlockAdaptiveOctree: 3 boxes, " << wrong << " wrong"
+              << " testBlockAdaptiveOctree: 4 boxes, " << wrong << " wrong"
               << std::endl;
     MPI_Finalize();
     return wrong ? 1 : 0;

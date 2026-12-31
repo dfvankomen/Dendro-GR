@@ -102,7 +102,8 @@ void check(const char* group, double M, double a,
     double worst = 0;
     int bad      = 0;
     for (const Sample& p : pts) {
-        double u[BSSN_NUM_VARS] = {};
+        double u[BSSN_NUM_VARS];
+        std::fill_n(u, BSSN_NUM_VARS, NAN);  // a skipped variable fails
         kerrData(hole.x + p.x, hole.y + p.y, hole.z + p.z, u);
 
         const Kerr<Real> k(M, a, p.x, p.y, p.z);
@@ -114,6 +115,9 @@ void check(const char* group, double M, double a,
                                                    {U_BETA0, -k.y * beta_phi},
                                                    {U_BETA1, k.x * beta_phi},
                                                    {U_BETA2, 0},
+                                                   {U_B0, 0},
+                                                   {U_B1, 0},
+                                                   {U_B2, 0},
                                                    {U_GT0, exactGt(M, a, p, 0)},
                                                    {U_GT1, exactGt(M, a, p, 1)},
                                                    {U_GT2, exactGt(M, a, p, 2)},

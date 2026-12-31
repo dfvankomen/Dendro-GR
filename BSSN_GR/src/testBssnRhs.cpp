@@ -84,15 +84,21 @@ struct Block {
 };
 
 #ifdef BSSN_ENABLE_SSL_HD
-// largest difference between chi's right-hand side on a block twice as coarse
-// in x and on the same block with x and y swapped
-double axisSwapError() {
+// largest difference between chi's right-hand side on a block and on the same
+// block with x and axis `other` swapped: x coarse against y (1), x fine
+// against z (2), so that z is the only fine axis once
+double axisSwapError(int other) {
     BSSN_CAHD_C              = 0.06;
     BSSN_RK45_TIME_STEP_SIZE = 0.025;
-    Block coarse_x(0.2, 0.1, 0.1), coarse_y(0.1, 0.2, 0.1);
-    const unsigned int n = coarse_x.n;
+    Block block(other == 1 ? 0.2 : 0.1, other == 1 ? 0.1 : 0.2,
+                   other == 1 ? 0.1 : 0.2),
+        mirror(other == 1 ? 0.1 : 0.2, 0.2, 0.1);
+    const unsigned int n = block.n;
     auto at              = [n](unsigned int i, unsigned int j, unsigned int k) {
         return i + n * (j + n * k);
+    };
+    auto swapped = [&](unsigned int i, unsigned int j, unsigned int k) {
+        return other == 1 ? at(j, i, k) : at(k, j, i);
     };
     for (unsigned int k = 0; k < n; k++)
         for (unsigned int j = 0; j < n; j++)
@@ -100,11 +106,11 @@ double axisSwapError() {
                 const double chi = 1 + 0.1 * std::sin(0.2 * i) *
                                            std::cos(0.25 * j) *
                                            std::cos(0.1 * k);
-                coarse_x.data[U_CHI * coarse_x.size + at(i, j, k)] = chi;
-                coarse_y.data[U_CHI * coarse_y.size + at(j, i, k)] = chi;
+                block.data[U_CHI * block.size + at(i, j, k)] = chi;
+                mirror.data[U_CHI * mirror.size + swapped(i, j, k)] = chi;
             }
-    coarse_x.rhs(0);
-    coarse_y.rhs(0);
+    block.rhs(0);
+    mirror.rhs(0);
     BSSN_CAHD_C           = 0;
 
     const unsigned int PW = BSSN_PADDING_WIDTH;
@@ -113,9 +119,9 @@ double axisSwapError() {
         for (unsigned int j = PW; j < n - PW; j++)
             for (unsigned int i = PW; i < n - PW; i++) {
                 const double a =
-                    coarse_x.out[U_CHI * coarse_x.size + at(i, j, k)];
+                    block.out[U_CHI * block.size + at(i, j, k)];
                 const double b =
-                    coarse_y.out[U_CHI * coarse_y.size + at(j, i, k)];
+                    mirror.out[U_CHI * mirror.size + swapped(i, j, k)];
                 worst = std::isnan(a - b) ? HUGE_VAL
                                           : std::max(worst, std::fabs(a - b));
                 size  = std::max(size, std::fabs(a));
@@ -160,7 +166,8 @@ int main(int argc, char** argv) {
     }
 
 #ifdef BSSN_ENABLE_SSL_HD  // the other kernels have no constraint damping
-    check("constraint damping, axes swapped", axisSwapError(), tol);
+    check("constraint damping, x and y swapped", axisSwapError(1), tol);
+    check("constraint damping, x and z swapped", axisSwapError(2), tol);
 #endif
 
     printf("%d checks, %d failed\n", checks, failures);
