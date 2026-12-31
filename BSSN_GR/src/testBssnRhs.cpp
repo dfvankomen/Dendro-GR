@@ -86,14 +86,13 @@ struct Block {
 
 #ifdef BSSN_ENABLE_SSL_HD
 // largest difference between chi's right-hand side on a block and on the same
-// block with x and axis `other` swapped: x coarse against y (1), x fine
-// against z (2), so that z is the only fine axis once
+// block with x and axis `other` swapped. The only fine axis is y against x (1),
+// then x against z (2), so that no axis can be left out of the spacing
 double axisSwapError(int other) {
     BSSN_CAHD_C              = 0.06;
     BSSN_RK45_TIME_STEP_SIZE = 0.025;
-    Block block(other == 1 ? 0.2 : 0.1, other == 1 ? 0.1 : 0.2,
-                   other == 1 ? 0.1 : 0.2),
-        mirror(other == 1 ? 0.1 : 0.2, 0.2, 0.1);
+    Block block(other == 1 ? 0.2 : 0.1, other == 1 ? 0.1 : 0.2, 0.2),
+        mirror(other == 1 ? 0.1 : 0.2, 0.2, other == 1 ? 0.2 : 0.1);
     const unsigned int n = block.n;
     auto at              = [n](unsigned int i, unsigned int j, unsigned int k) {
         return i + n * (j + n * k);
