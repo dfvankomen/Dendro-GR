@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Pick the VTU files from a Dendro-GR run that fall inside a time window.
+"""Pick the VTU or VTKHDF files from a Dendro-GR run that fall inside a time window.
 
 Each time Dendro-GR writes VTU output it makes one .pvtu file (the one you open
 in ParaView) and one .vtu file per MPI rank:
 
     bssn_gr_122500.pvtu
     bssn_gr_122500_0_256.vtu ... bssn_gr_122500_255_256.vtu
+
+VTKHDF output is one file per step, bssn_gr_122500.vtkhdf. A step that has both
+formats keeps both.
 
 The number after the prefix is the time step. This script reads dgr_GridInfo.dat
 to turn time steps into simulation times, keeps the steps between --tmin and
@@ -37,7 +40,7 @@ def parse_args():
     p = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--vtu-dir", required=True,
-                   help="folder with the .pvtu and .vtu files")
+                   help="folder with the .pvtu and .vtu files, or the .vtkhdf files")
     p.add_argument("--dat", default=None,
                    help="file that maps time steps to times (default: dgr_GridInfo.dat, "
                         "looked for in VTU_DIR, VTU_DIR/../dat, ./dat and .)")
@@ -61,11 +64,13 @@ def parse_args():
     names = p.add_argument_group("file naming (only needed if your run names things differently)")
     names.add_argument("--prefix", default=None,
                        help="file name prefix, i.e. the end of BSSN_VTU_FILE_PREFIX "
-                            "(default: worked out from the .pvtu files)")
+                            "(default: worked out from the .pvtu and .vtkhdf files)")
     names.add_argument("--pvtu-pattern", default="{prefix}_{step}.pvtu",
                        help="name of the .pvtu files (default: %(default)s)")
     names.add_argument("--vtu-pattern", default="{prefix}_{step}_*.vtu",
                        help="name of the per-rank .vtu files, * matches anything (default: %(default)s)")
+    names.add_argument("--vtkhdf-pattern", default="{prefix}_{step}.vtkhdf",
+                       help="name of the .vtkhdf files (default: %(default)s)")
     names.add_argument("--step-col", default="timeStep",
                        help="name of the time-step column in DAT (default: %(default)s)")
     names.add_argument("--time-col", default="simTime",
@@ -122,21 +127,21 @@ def time_of(step, steps, times):
     return t0 + (t1 - t0) * (step - s0) / (s1 - s0), False
 
 
-def find_output_steps(vtu_dir, pvtu_pattern, prefix):
-    """Return the file prefix and the sorted time steps that have a .pvtu file."""
-    # turn e.g. "{prefix}_{step}.pvtu" into a regular expression
-    regex = re.escape(pvtu_pattern)
-    regex = regex.replace(r"\{prefix\}", r"(?P<prefix>.+?)").replace(r"\{step\}", r"(?P<step>\d+)")
-    regex = re.compile("^" + regex + "$")
-
+def find_output_steps(vtu_dir, patterns, prefix):
+    """Return the file prefix and the sorted time steps that have a file named like one of the patterns."""
     steps_by_prefix = {}
-    for name in os.listdir(vtu_dir):
-        m = regex.match(name)
-        if m and (prefix is None or m.group("prefix") == prefix):
-            steps_by_prefix.setdefault(m.group("prefix"), []).append(int(m.group("step")))
+    for pattern in patterns:
+        # turn e.g. "{prefix}_{step}.pvtu" into a regular expression
+        regex = re.escape(pattern)
+        regex = regex.replace(r"\{prefix\}", r"(?P<prefix>.+?)").replace(r"\{step\}", r"(?P<step>\d+)")
+        regex = re.compile("^" + regex + "$")
+        for name in os.listdir(vtu_dir):
+            m = regex.match(name)
+            if m and (prefix is None or m.group("prefix") == prefix):
+                steps_by_prefix.setdefault(m.group("prefix"), set()).add(int(m.group("step")))
 
     if not steps_by_prefix:
-        sys.exit(f"error: no files named like '{pvtu_pattern}' in {vtu_dir}")
+        sys.exit(f"error: no files named like {' or '.join(patterns)} in {vtu_dir}")
     if len(steps_by_prefix) > 1:
         found = ", ".join(sorted(steps_by_prefix))
         sys.exit(f"error: found more than one prefix ({found}); choose one with --prefix")
@@ -152,7 +157,8 @@ def main():
         sys.exit(f"error: --mode {args.mode} needs --dest")
     dat = args.dat or find_dat(args.vtu_dir)
 
-    prefix, output_steps = find_output_steps(args.vtu_dir, args.pvtu_pattern, args.prefix)
+    prefix, output_steps = find_output_steps(args.vtu_dir, [args.pvtu_pattern, args.vtkhdf_pattern],
+                                             args.prefix)
     steps, times = read_times(dat, args.step_col, args.time_col)
 
     # keep the output steps whose time is inside [tmin, tmax]
@@ -174,9 +180,12 @@ def main():
     for step, t, _ in picked:
         pattern = args.vtu_pattern.format(prefix=prefix, step=step)
         files = sorted(glob.glob(os.path.join(args.vtu_dir, pattern)))
-        if not args.no_pvtu:
-            files.insert(0, os.path.join(args.vtu_dir,
-                                         args.pvtu_pattern.format(prefix=prefix, step=step)))
+        pvtu, vtkhdf = (os.path.join(args.vtu_dir, p.format(prefix=prefix, step=step))
+                        for p in (args.pvtu_pattern, args.vtkhdf_pattern))
+        if not args.no_pvtu and os.path.exists(pvtu):
+            files.insert(0, pvtu)
+        if os.path.exists(vtkhdf):
+            files.append(vtkhdf)
         selection.append((step, t, files, sum(os.path.getsize(f) for f in files)))
     n_files = sum(len(files) for _, _, files, _ in selection)
     gigabytes = sum(size for _, _, _, size in selection) / 1e9

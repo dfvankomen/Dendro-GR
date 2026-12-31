@@ -2,8 +2,8 @@
 """MAE gate: compare two DendroGR runs' fields point by point.
 
 Companion to run_profile.sh, which measures speed but not correctness. Build two RHS
-variants, run both on q1.verify.par.toml (BSSN_IO_OUTPUT_FREQ=1, so VTU lands every step),
-then diff them here. Same parfile means identical meshes, so the comparison is
+variants, run both on q1.verify.par.toml (BSSN_IO_OUTPUT_FREQ=1, so fields land every step,
+as VTU or VTKHDF), then diff them here. Same parfile means identical meshes, so the comparison is
 point-for-point with no interpolation.
 
   mkdir -p run_prod/dat run_casc/dat && cp q1.verify.par.toml run_prod/ && ...
@@ -24,25 +24,36 @@ GATE = 1e-10  # far above roundoff, far below anything structural
 
 
 def read(path):
-    r = (vtk.vtkXMLPUnstructuredGridReader() if path.endswith(".pvtu")
+    r = (vtk.vtkHDFReader() if path.endswith(".vtkhdf")
+         else vtk.vtkXMLPUnstructuredGridReader() if path.endswith(".pvtu")
          else vtk.vtkXMLUnstructuredGridReader())
     r.SetFileName(path)
     r.Update()
     d = r.GetOutput()
-    pts = vtk_to_numpy(d.GetPoints().GetData()) if d.GetPoints() else None
-    pd = d.GetPointData()
-    return {pd.GetArrayName(i): vtk_to_numpy(pd.GetArray(i)).astype(np.float64)
-            for i in range(pd.GetNumberOfArrays())}, pts
+    # VTKHDF comes back as one grid per rank, in the order a .pvtu lists its pieces
+    grids = ([d.GetPartition(k) for k in range(d.GetNumberOfPartitions())]
+             if d.IsA("vtkPartitionedDataSet") else [d])
+    grids = [g for g in grids if g and g.GetNumberOfPoints()]
+    if not grids:
+        sys.exit(f"no points in {path}")
+    pd = grids[0].GetPointData()
+    names = [pd.GetArrayName(i) for i in range(pd.GetNumberOfArrays())]
+    return ({n: np.concatenate([vtk_to_numpy(g.GetPointData().GetArray(n)) for g in grids])
+             .astype(np.float64) for n in names},
+            np.concatenate([vtk_to_numpy(g.GetPoints().GetData()) for g in grids]))
 
 
 def step_of(p):
-    m = re.search(r"(\d+)\.p?vtu$", os.path.basename(p))
+    m = re.search(r"(\d+)\.(?:p?vtu|vtkhdf)$", os.path.basename(p))
     return int(m.group(1)) if m else -1
 
 
 def find(d):
-    f = sorted(glob.glob(os.path.join(d, "**", "*.pvtu"), recursive=True), key=step_of)
-    return f or sorted(glob.glob(os.path.join(d, "**", "*.vtu"), recursive=True), key=step_of)
+    pvtu, hdf, vtu = (glob.glob(os.path.join(d, "**", "*." + ext), recursive=True)
+                      for ext in ("pvtu", "vtkhdf", "vtu"))
+    have = {step_of(p) for p in pvtu}
+    f = pvtu + [p for p in hdf if step_of(p) not in have]
+    return sorted(f or vtu, key=step_of)
 
 
 def main():
@@ -51,7 +62,7 @@ def main():
     A, B = sys.argv[1], sys.argv[2]
     fa, fb = find(A), find(B)
     if not fa or not fb:
-        sys.exit(f"no VTU output found (A={len(fa)}, B={len(fb)}); check BSSN_IO_OUTPUT_FREQ")
+        sys.exit(f"no VTU or VTKHDF output found (A={len(fa)}, B={len(fb)}); check BSSN_IO_OUTPUT_FREQ")
 
     sa = {step_of(p): p for p in fa}
     sb = {step_of(p): p for p in fb}
@@ -65,13 +76,12 @@ def main():
     for st in common:
         da, pa = read(sa[st])
         db, pb = read(sb[st])
-        if pa is not None and pb is not None:
-            if pa.shape != pb.shape:
-                print(f"step {st}: GRID MISMATCH {pa.shape} vs {pb.shape} -- not comparable")
-                continue
-            gd = np.max(np.abs(pa - pb))
-            if gd > 0:
-                print(f"step {st}: WARNING grid coords differ by {gd:.3e}")
+        if pa.shape != pb.shape:
+            print(f"step {st}: GRID MISMATCH {pa.shape} vs {pb.shape} -- not comparable")
+            continue
+        gd = np.max(np.abs(pa - pb))
+        if gd > 0:
+            print(f"step {st}: WARNING grid coords differ by {gd:.3e}")
         names = sorted(set(da) & set(db))
         npts = len(next(iter(da.values())))
         print(f"--- step {st}  ({len(names)} arrays, {npts} points) ---")
