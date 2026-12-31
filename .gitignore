@@ -76,4 +76,9 @@ CMakeFiles/
 CodeGen/test_*.cpp
 BSSN_GR/src/test_*.cpp
 
+# tracked: hiding them would make a clean source look changed to CheckGit.cmake
+!CodeGen/test_bssneqs_CAHD.cpp
+!BSSN_GR/src/test_bssneqs_CAHD.cpp
+!fig/sc16.pdf
+
 build*/
