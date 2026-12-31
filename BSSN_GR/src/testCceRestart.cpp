@@ -226,6 +226,22 @@ int main() {
         killed_run(path, 0, 8);
         check("restore at the first output", finish(path, 0), 0);
 
+        // a restart with another CCE_LMAX has another number of points
+        killed_run(path, 0, 8);
+        bool mismatch = false;
+        try {
+            cce_io::H5DatFile f(path, true);
+            std::vector<std::string> longer = legend();
+            longer.push_back("extra");
+            f.create_dataset(names()[0], longer);
+        } catch (const std::runtime_error&) {
+            mismatch = true;
+        }
+        std::cout << (mismatch ? "ok   " : "FAIL ")
+                  << "other number of columns is refused" << std::endl;
+        if (!mismatch) failures++;
+        check("rows kept after the refusal", finish(path, 8), 8);
+
         std::ofstream(path) << "not an HDF5 file";
         bool refused = false;
         try {
