@@ -308,23 +308,13 @@ int BSSNCtxGPU::initialize() {
     m_uiMesh->computeMinMaxLevel(lmin, lmax);
 
     // calculate the minimum dx
-    bssn::BSSN_CURRENT_MIN_DX =
-        (bssn::min_domain_width() *
-         ((1u << (m_uiMaxDepth - lmax)) / ((double)bssn::BSSN_ELE_ORDER)) /
-         ((double)(1u << (m_uiMaxDepth))));
+    bssn::BSSN_CURRENT_MIN_DX = bssn::finest_dx(lmax);
 
-    bssn::BSSN_RK45_TIME_STEP_SIZE =
-        bssn::BSSN_CFL_FACTOR *
-        (bssn::min_domain_width() *
-         ((1u << (m_uiMaxDepth - lmax)) / ((double)bssn::BSSN_ELE_ORDER)) /
-         ((double)(1u << (m_uiMaxDepth))));
+    bssn::BSSN_RK45_TIME_STEP_SIZE = bssn::cfl_dt(lmax);
     m_uiTinfo._m_uiTh = bssn::BSSN_RK45_TIME_STEP_SIZE;
 
     if (!m_uiMesh->getMPIRankGlobal()) {
-        const DendroScalar dx_finest =
-            (bssn::min_domain_width() *
-             ((1u << (m_uiMaxDepth - lmax)) / ((double)bssn::BSSN_ELE_ORDER)) /
-             ((double)(1u << (m_uiMaxDepth))));
+        const DendroScalar dx_finest = bssn::finest_dx(lmax);
         const DendroScalar dt_finest = bssn::BSSN_CFL_FACTOR * dx_finest;
 
         std::cout << "================= Grid Info (After init grid "
@@ -1185,10 +1175,7 @@ int BSSNCtxGPU::restore_checkpt() {
 
     unsigned int lmin, lmax;
     m_uiMesh->computeMinMaxLevel(lmin, lmax);
-    bssn::BSSN_CURRENT_MIN_DX =
-        (bssn::min_domain_width() *
-         ((1u << (m_uiMaxDepth - lmax)) / ((double)bssn::BSSN_ELE_ORDER)) /
-         ((double)(1u << (m_uiMaxDepth))));
+    bssn::BSSN_CURRENT_MIN_DX = bssn::finest_dx(lmax);
 
     m_chkptSlot.keep = (int)restoreFileIndex;
 

@@ -259,19 +259,8 @@ int main(int argc, char** argv) {
                      "========"
                   << std::endl;
         std::cout << "lmin: " << lmin << " lmax:" << lmax << std::endl;
-        std::cout << "dx: "
-                  << (bssn::min_domain_width() *
-                      ((1u << (m_uiMaxDepth - lmax)) /
-                       ((double)bssn::BSSN_ELE_ORDER)) /
-                      ((double)(1u << (m_uiMaxDepth))))
-                  << std::endl;
-        std::cout << "dt: "
-                  << bssn::BSSN_CFL_FACTOR *
-                         (bssn::min_domain_width() *
-                          ((1u << (m_uiMaxDepth - lmax)) /
-                           ((double)bssn::BSSN_ELE_ORDER)) /
-                          ((double)(1u << (m_uiMaxDepth))))
-                  << std::endl;
+        std::cout << "dx: " << bssn::finest_dx(lmax) << std::endl;
+        std::cout << "dt: " << bssn::cfl_dt(lmax) << std::endl;
         std::cout << "ts mode: " << ts_mode << std::endl;
         std::cout << "========================================================="
                      "======================================================"
@@ -279,16 +268,9 @@ int main(int argc, char** argv) {
     }
 
     // calculate the minimum dx
-    bssn::BSSN_CURRENT_MIN_DX =
-        (bssn::min_domain_width() *
-         ((1u << (m_uiMaxDepth - lmax)) / ((double)bssn::BSSN_ELE_ORDER)) /
-         ((double)(1u << (m_uiMaxDepth))));
+    bssn::BSSN_CURRENT_MIN_DX = bssn::finest_dx(lmax);
 
-    bssn::BSSN_RK45_TIME_STEP_SIZE =
-        bssn::BSSN_CFL_FACTOR *
-        (bssn::min_domain_width() *
-         ((1u << (m_uiMaxDepth - lmax)) / ((double)bssn::BSSN_ELE_ORDER)) /
-         ((double)(1u << (m_uiMaxDepth))));
+    bssn::BSSN_RK45_TIME_STEP_SIZE = bssn::cfl_dt(lmax);
     tmpNodes.clear();
 
     if (bssn::BSSN_RK_ERR_CTRL != 0) {
@@ -429,18 +411,9 @@ int main(int argc, char** argv) {
                     }
 
                     // calculate the minimum dx
-                    bssn::BSSN_CURRENT_MIN_DX =
-                        (bssn::min_domain_width() *
-                         ((1u << (m_uiMaxDepth - lmax)) /
-                          ((double)bssn::BSSN_ELE_ORDER)) /
-                         ((double)(1u << (m_uiMaxDepth))));
+                    bssn::BSSN_CURRENT_MIN_DX = bssn::finest_dx(lmax);
 
-                    bssn::BSSN_RK45_TIME_STEP_SIZE =
-                        bssn::BSSN_CFL_FACTOR *
-                        (bssn::min_domain_width() *
-                         ((1u << (m_uiMaxDepth - lmax)) /
-                          ((double)bssn::BSSN_ELE_ORDER)) /
-                         ((double)(1u << (m_uiMaxDepth))));
+                    bssn::BSSN_RK45_TIME_STEP_SIZE = bssn::cfl_dt(lmax);
                     ts::TSInfo ts_in = bssnCtx->get_ts_info();
                     ts_in._m_uiTh    = bssn::BSSN_RK45_TIME_STEP_SIZE;
                     bssnCtx->set_ts_info(ts_in);

@@ -637,16 +637,9 @@ int BSSNCtx::initialize() {
     m_uiMesh->computeMinMaxLevel(lmin, lmax);
 
     // calculate the minimum dx
-    bssn::BSSN_CURRENT_MIN_DX =
-        (bssn::min_domain_width() *
-         ((1u << (m_uiMaxDepth - lmax)) / ((double)bssn::BSSN_ELE_ORDER)) /
-         ((double)(1u << (m_uiMaxDepth))));
+    bssn::BSSN_CURRENT_MIN_DX = bssn::finest_dx(lmax);
 
-    bssn::BSSN_RK45_TIME_STEP_SIZE =
-        bssn::BSSN_CFL_FACTOR *
-        (bssn::min_domain_width() *
-         ((1u << (m_uiMaxDepth - lmax)) / ((double)bssn::BSSN_ELE_ORDER)) /
-         ((double)(1u << (m_uiMaxDepth))));
+    bssn::BSSN_RK45_TIME_STEP_SIZE = bssn::cfl_dt(lmax);
     m_uiTinfo._m_uiTh = bssn::BSSN_RK45_TIME_STEP_SIZE;
 
     if (bssn::BSSN_SCALE_VTU_AND_GW_EXTRACTION) {
@@ -659,10 +652,7 @@ int BSSNCtx::initialize() {
     }
 
     if (!m_uiMesh->getMPIRankGlobal()) {
-        const DendroScalar dx_finest =
-            (bssn::min_domain_width() *
-             ((1u << (m_uiMaxDepth - lmax)) / ((double)bssn::BSSN_ELE_ORDER)) /
-             ((double)(1u << (m_uiMaxDepth))));
+        const DendroScalar dx_finest = bssn::finest_dx(lmax);
         const DendroScalar dt_finest = bssn::BSSN_CFL_FACTOR * dx_finest;
 
         std::cout << "================= Grid Info (After init grid "
@@ -1873,10 +1863,7 @@ int BSSNCtx::restore_checkpt() {
     // be set again until a remesh
     unsigned int lmin, lmax;
     m_uiMesh->computeMinMaxLevel(lmin, lmax);
-    bssn::BSSN_CURRENT_MIN_DX =
-        (bssn::min_domain_width() *
-         ((1u << (m_uiMaxDepth - lmax)) / ((double)bssn::BSSN_ELE_ORDER)) /
-         ((double)(1u << (m_uiMaxDepth))));
+    bssn::BSSN_CURRENT_MIN_DX = bssn::finest_dx(lmax);
 
     bssn::BSSN_RK45_TIME_STEP_SIZE = m_uiTinfo._m_uiTh;
 
@@ -2497,11 +2484,7 @@ unsigned int BSSNCtx::compute_lts_ts_offset() {
     m_uiMesh->computeMinMaxLevel(lmin, lmax);
     BSSN_LTS_TS_OFFSET = 0;
 
-    const double dt_min =
-        bssn::BSSN_CFL_FACTOR *
-        (bssn::min_domain_width() *
-         ((1u << (m_uiMaxDepth - lmax)) / ((double)bssn::BSSN_ELE_ORDER)) /
-         ((double)(1u << (m_uiMaxDepth))));
+    const double dt_min = bssn::cfl_dt(lmax);
     const double dt_eta_fac = dt_min * ETA_CONST;
 
     for (unsigned int blk = 0; blk < numBlocks; blk++) {

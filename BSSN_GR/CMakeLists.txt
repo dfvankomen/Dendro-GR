@@ -156,6 +156,23 @@ else()
   message(STATUS "BSSN RHS source: src/rhs.cpp (pristine production)")
 endif()
 
+# RHS options for the solver's banner. The options from BSSN_USE_CASCADE_AVX512_FUSED
+# to BSSN_USE_NAIVE pick the kernel, in the order rhs_experimental.cpp tests
+# them: the first of these that is ON runs.
+set(BSSN_RHS_OPTIONS_ON "")
+foreach(opt BSSN_ENABLE_CUDA DENDRO_USE_NEW_DERIVS
+    BSSN_USE_CASCADE_AVX512_FUSED BSSN_USE_CASCADE_AVX_FUSED
+    BSSN_USE_CASCADE_AVX BSSN_USE_CASCADE_IR_AVX512_FUSED
+    BSSN_USE_CASCADE_IR_AVX_FUSED BSSN_USE_CASCADE_IR_AVX512
+    BSSN_USE_CASCADE_IR_AVX BSSN_USE_CASCADE_AVX512 BSSN_USE_CASCADE
+    BSSN_USE_NAIVE BSSN_ENABLE_SSL_HD BSSN_GAUGE_ROCHESTER BSSN_ETA_FUNCTION)
+  if(${opt})
+    string(APPEND BSSN_RHS_OPTIONS_ON " ${opt}")
+  endif()
+endforeach()
+set_source_files_properties(src/bssngr_main.cpp PROPERTIES COMPILE_DEFINITIONS
+  "BSSN_RHS_SOURCE=\"${BSSN_RHS_SRC}\";BSSN_RHS_OPTIONS_ON=\"${BSSN_RHS_OPTIONS_ON}\"")
+
 set(BSSN_SRC_FILES
   src/parameters.cpp
   src/grUtils.cpp
