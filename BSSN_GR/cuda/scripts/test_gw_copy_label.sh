@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 # The GW output labelled step N holds the fields of step N, also when step N+1
-# tests for a remesh before the deferred output is written.
+# tests for a remesh, whose sync overwrites the host copy.
 # Oracle: a run that writes every step at once and never tests for a remesh.
-# Bites only if the step-2 copy is still running when the driver polls it, as
-# on an RTX 3060 with this par file; a copy that ends sooner is written at once.
 # Usage: test_gw_copy_label.sh path/to/bssnSolverCUDA path/to/q1.smoke.par.toml
 # Needs one GPU; works in a new temporary directory. Exits nonzero on fail.
 set -euo pipefail

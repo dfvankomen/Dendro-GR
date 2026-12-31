@@ -346,21 +346,6 @@ int main(int argc, char** argv) {
         cudaStream_t s_gw;
         cudaStreamCreate(&s_gw);
 
-        ts::TSInfo ts_gw_output;
-        ts::TSInfo ts_curr;
-        // nothing to consume until the first GW step issues a copy
-        bool is_gw_written = true;
-        // the GW output of the copied state, labelled with the copy's step
-        const auto write_gw_copy = [&]() {
-            ts_curr = bssnCtx->get_ts_info();
-            bssnCtx->set_ts_info(ts_gw_output);
-            bssnCtx->terminal_output();
-            bssnCtx->evolve_bh_loc();
-            bssnCtx->write_vtu();
-            bssnCtx->set_ts_info(ts_curr);
-            is_gw_written = true;
-        };
-
         double t1          = MPI_Wtime();
         while (ets->curr_time() < bssn::BSSN_RK_TIME_END) {
             const DendroIntL step            = ets->curr_step();
@@ -397,12 +382,6 @@ int main(int argc, char** argv) {
 
 #ifndef BSSN_PROFILE_SCALING_RUN
             bool did_d2h_sync = false;
-
-            // write a deferred GW copy before anything below overwrites it
-            if (!is_gw_written) {
-                cudaStreamSynchronize(s_gw);
-                write_gw_copy();
-            }
 
             // own cadence, like the CPU driver
             if (bssn::BSSN_REMESH_TEST_FREQ > 0 &&
@@ -475,25 +454,12 @@ int main(int argc, char** argv) {
                         << "[ETS] : Executing step :  " << ets->curr_step()
                         << "\tcurrent time :" << ets->curr_time()
                         << "\t dt:" << ets->ts_size() << "\t" << std::endl;
-                // 03/23/22 : this works only because we use defult stream to
-                // for the evolution. Default stream is special and synchronous
-                // with all other streams.
                 bssnCtx->device_to_host_async(s_gw);
-                ts_gw_output  = bssnCtx->get_ts_info();
-                is_gw_written = false;
-            }
-
-            // drain the GW copy before a checkpoint step's post-evolve D2H
-            if ((bssn::BSSN_GW_EXTRACT_FREQ > 0 &&
-                 (step % bssn::BSSN_GW_EXTRACT_FREQ) ==
-                     (bssn::BSSN_GW_EXTRACT_FREQ - 1)) ||
-                is_checkpt_step)
+                // wait on every rank: the write below is collective
                 cudaStreamSynchronize(s_gw);
-
-            // GW extraction: tied to the async D2H, so it stays here. Only the
-            // things that genuinely depend on the GW stream live in this block.
-            if ((!is_gw_written) && (cudaStreamQuery(s_gw) == cudaSuccess)) {
-                write_gw_copy();
+                bssnCtx->terminal_output();
+                bssnCtx->evolve_bh_loc();
+                bssnCtx->write_vtu();
                 did_d2h_sync = true;
             }
 
