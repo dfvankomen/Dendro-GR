@@ -196,5 +196,12 @@ jobs:
             -DBSSN_ENABLE_VTU_CONSTRAINT_OUT=OFF \
             -DBSSN_ENABLE_VTU_OUTPUT=OFF \
             -DBSSN_EXTRACT_GRAVITATIONAL_WAVES=OFF
+      - name: A GPU build with the new derivatives is refused
+        run: |
+          if cmake -S . -B build-cuda-derivs -G Ninja -DWITH_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=80 \
+              -DDENDRO_USE_NEW_DERIVS=ON > derivs.log 2>&1; then
+            echo "configure accepted WITH_CUDA with DENDRO_USE_NEW_DERIVS"; exit 1
+          fi
+          grep "The GPU solver does not support DENDRO_USE_NEW_DERIVS" derivs.log
       - name: Build bssnSolverCUDA
         run: cmake --build build-cuda --parallel $(nproc) --target bssnSolverCUDA testMinDetSnapshot
