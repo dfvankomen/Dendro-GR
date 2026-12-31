@@ -187,3 +187,8 @@ add_subdirectory(Fluid)
 enable_testing()
 add_test(NAME git_stamp COMMAND ${CHECK_GIT_INCLUDE_PATH}/test_git_stamp.sh ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR})
 set_tests_properties(git_stamp PROPERTIES SKIP_RETURN_CODE 77)
+if (TARGET bssnSolverCUDA)
+  add_test(NAME solver_stamp COMMAND ${CHECK_GIT_INCLUDE_PATH}/test_solver_stamp.sh
+      $<TARGET_FILE:bssnSolver> $<TARGET_FILE:bssnSolverCUDA>)
+  set_tests_properties(solver_stamp PROPERTIES SKIP_RETURN_CODE 77)
+endif ()
