@@ -134,11 +134,6 @@ endif()
 
 set(CHECK_GIT_INCLUDE_PATH ${CMAKE_SOURCE_DIR}/cmake-modules)
 include(${CHECK_GIT_INCLUDE_PATH}/CheckGit.cmake)
-message(
-  STATUS
-    "Setting up adding Git Information directly to compile options, header file should be in ${CHECK_GIT_INCLUDE_PATH}"
-)
-checkgitsetup()
 
 include(FetchContent)
 # we require toml11
@@ -177,6 +172,12 @@ else()
   set(DENDRO_dendrolib_DIR ${dendrolib_SOURCE_DIR} CACHE INTERNAL "Path to the fetched dendrolib source")
 
 endif()
+
+message(
+  STATUS
+    "Setting up adding Git Information directly to compile options, header file should be in ${CHECK_GIT_INCLUDE_PATH}"
+)
+checkgitsetup(${DENDRO_dendrolib_DIR})
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/DendroGROptions.cmake)
 
