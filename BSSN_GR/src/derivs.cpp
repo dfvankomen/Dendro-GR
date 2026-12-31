@@ -24,27 +24,72 @@ namespace {
 thread_local bool s_block_explicit_derivs = false;
 // pure 2nd derivs only (physical-boundary blocks)
 thread_local bool s_block_explicit_second = false;
+// Per-point core: weight of the configured scheme at each point of the current
+// block, 0 in the core, 1 beyond the ramp; empty if the block is all one kind.
+thread_local std::vector<double> s_core_weight;
+
+// Radius and ramp width of the per-point core, in M.
+double puncture_core_radius() {
+    return bssn::BSSN_DERIV_PUNCTURE_CORE_POINTS > 0.0
+               ? bssn::BSSN_DERIV_PUNCTURE_CORE_POINTS * bssn::BSSN_CURRENT_MIN_DX
+               : bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS;
+}
+
+double puncture_core_ramp() {
+    return bssn::BSSN_DERIV_PUNCTURE_RAMP_POINTS * bssn::BSSN_CURRENT_MIN_DX;
+}
+
+// Blend the explicit derivative into du by the current block's core weights.
+template <class F>
+void splice_core(double *const du, F explicit_fn) {
+    if (s_core_weight.empty()) return;
+    thread_local std::vector<double> ex;
+    ex.resize(s_core_weight.size());
+    explicit_fn(ex.data());
+    for (size_t pp = 0; pp < s_core_weight.size(); pp++) {
+        const double w = s_core_weight[pp];
+        if (w == 0.0)
+            du[pp] = ex[pp];
+        else if (w < 1.0)
+            du[pp] = (1.0 - w) * ex[pp] + w * du[pp];
+    }
+}
 
 void new_deriv_x(double *const du, const double *const u, const double dx,
                  const unsigned int *sz, unsigned bflag) {
-    if (s_block_explicit_derivs)
-        bssn::active_derivs()->grad_x_explicit(du, u, dx, sz, bflag);
-    else
-        bssn::active_derivs()->grad_x(du, u, dx, sz, bflag);
+    auto *d = bssn::active_derivs();
+    if (s_block_explicit_derivs) {
+        d->grad_x_explicit(du, u, dx, sz, bflag);
+        return;
+    }
+    d->grad_x(du, u, dx, sz, bflag);
+    splice_core(du, [&](double *ex) {
+        d->grad_x_explicit(ex, u, dx, sz, bflag);
+    });
 }
 void new_deriv_y(double *const du, const double *const u, const double dy,
                  const unsigned int *sz, unsigned bflag) {
-    if (s_block_explicit_derivs)
-        bssn::active_derivs()->grad_y_explicit(du, u, dy, sz, bflag);
-    else
-        bssn::active_derivs()->grad_y(du, u, dy, sz, bflag);
+    auto *d = bssn::active_derivs();
+    if (s_block_explicit_derivs) {
+        d->grad_y_explicit(du, u, dy, sz, bflag);
+        return;
+    }
+    d->grad_y(du, u, dy, sz, bflag);
+    splice_core(du, [&](double *ex) {
+        d->grad_y_explicit(ex, u, dy, sz, bflag);
+    });
 }
 void new_deriv_z(double *const du, const double *const u, const double dz,
                  const unsigned int *sz, unsigned bflag) {
-    if (s_block_explicit_derivs)
-        bssn::active_derivs()->grad_z_explicit(du, u, dz, sz, bflag);
-    else
-        bssn::active_derivs()->grad_z(du, u, dz, sz, bflag);
+    auto *d = bssn::active_derivs();
+    if (s_block_explicit_derivs) {
+        d->grad_z_explicit(du, u, dz, sz, bflag);
+        return;
+    }
+    d->grad_z(du, u, dz, sz, bflag);
+    splice_core(du, [&](double *ex) {
+        d->grad_z_explicit(ex, u, dz, sz, bflag);
+    });
 }
 // Overwrite du with the explicit 2nd derivative on the ROWS nodes nearest
 // each physical wall along `axis`; compact everywhere else.
@@ -89,6 +134,9 @@ void splice_wall_rows(double *const du, const unsigned int *sz, unsigned bflag,
             splice_wall_rows(du, sz, bflag, AXIS, [&](double *ex) {            \
                 d->GRAD##_explicit(ex, u, h, sz, bflag);                       \
             });                                                                \
+        splice_core(du, [&](double *ex) {                                      \
+            d->GRAD##_explicit(ex, u, h, sz, bflag);                           \
+        });                                                                    \
     }
 NEW_DERIV_SECOND(new_deriv_xx, grad_xx, 0)
 NEW_DERIV_SECOND(new_deriv_yy, grad_yy, 1)
@@ -308,6 +356,73 @@ bool is_puncture_block(const double *pmin, const double *pmax,
     return false;
 }
 
+bool begin_puncture_block(const double *pmin, const double *pmax,
+                          const unsigned int *sz, unsigned int pw) {
+    if (!bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT) {
+        if (!is_puncture_block(pmin, pmax, sz, pw)) return false;
+        set_block_explicit_derivs(true);
+        return true;
+    }
+    const double R    = puncture_core_radius();
+    const double ramp = puncture_core_ramp();
+    const double R2   = R * R;
+    const double Rout = R + ramp;
+    bool near = false;  // does the padded box reach the core or the ramp?
+    for (unsigned int b = 0; b < 2; ++b) {
+        const double bc[3] = {bssn::BSSN_BH_LOC[b].x(), bssn::BSSN_BH_LOC[b].y(),
+                              bssn::BSSN_BH_LOC[b].z()};
+        double d2 = 0.0;
+        for (unsigned int d = 0; d < 3; ++d) {
+            const double gap = std::max({pmin[d] - bc[d], 0.0, bc[d] - pmax[d]});
+            d2 += gap * gap;
+        }
+        near = near || d2 <= Rout * Rout;
+    }
+    if (!near) return false;
+    double h[3];
+    for (unsigned int d = 0; d < 3; ++d) h[d] = (pmax[d] - pmin[d]) / (sz[d] - 1);
+    // depends on the point's coordinates only, never on its block; the product
+    // over the punctures is smooth where ramps overlap (steeper if they coincide)
+    auto weight = [&](unsigned int i, unsigned int j, unsigned int k) {
+        const double x[3] = {pmin[0] + i * h[0], pmin[1] + j * h[1],
+                             pmin[2] + k * h[2]};
+        double w = 1.0;
+        for (unsigned int b = 0; b < 2; ++b) {
+            const double dx = x[0] - bssn::BSSN_BH_LOC[b].x();
+            const double dy = x[1] - bssn::BSSN_BH_LOC[b].y();
+            const double dz = x[2] - bssn::BSSN_BH_LOC[b].z();
+            const double d2 = dx * dx + dy * dy + dz * dz;
+            if (d2 <= R2) return 0.0;
+            if (d2 < Rout * Rout) {  // quintic smoothstep: C2 at both ends
+                const double s = std::min((std::sqrt(d2) - R) / ramp, 1.0);
+                w *= s * s * s * (10.0 + s * (6.0 * s - 15.0));
+            }
+        }
+        return w;
+    };
+    s_core_weight.resize((size_t)sz[0] * sz[1] * sz[2]);
+    size_t n_core = 0, n_outside = 0;
+    for (unsigned int k = 0; k < sz[2]; k++)
+        for (unsigned int j = 0; j < sz[1]; j++)
+            for (unsigned int i = 0; i < sz[0]; i++) {
+                const double w = weight(i, j, k);
+                s_core_weight[i + (size_t)sz[0] * (j + (size_t)sz[1] * k)] = w;
+                n_core += w == 0.0;
+                n_outside += w == 1.0;
+            }
+    // an all-core block takes the whole-block path: the same values, one pass
+    const size_t n = s_core_weight.size();
+    if (n_core == n || n_outside == n) s_core_weight.clear();
+    if (n_outside == n) return false;
+    if (n_core == n) set_block_explicit_derivs(true);
+    return true;
+}
+
+void end_puncture_block() {
+    set_block_explicit_derivs(false);
+    s_core_weight.clear();
+}
+
 void set_block_explicit_derivs(bool on) {
     // Thread-local toggle (see s_block_explicit_derivs): safe to call per block
     // from inside the threaded RHS loop -- it does not touch the shared global
@@ -327,7 +442,8 @@ void deriv_mixed_set(double *const dxy, double *const dxz, double *const dyz,
                      double *const ux, double *const uy, const double *const u,
                      const double dx, const double dy, const double dz,
                      const unsigned int *sz, unsigned bflag) {
-    if (!s_block_explicit_derivs) {
+    // the chain blends each pass by the core weights, as bssnrhs_derivs.h does
+    if (!s_block_explicit_derivs && s_core_weight.empty()) {
         bssn::active_derivs()->grad_mixed_set(dxy, dxz, dyz, ux, uy, u, dx, dy,
                                               dz, sz, bflag);
         return;

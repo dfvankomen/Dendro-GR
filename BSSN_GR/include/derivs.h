@@ -74,6 +74,18 @@ void deriv_mixed_set(double *const dxy, double *const dxz, double *const dyz,
  */
 bool is_puncture_block(const double *pmin, const double *pmax,
                        const unsigned int *sz, unsigned int pw);
+
+/**
+ * @brief Select this block's puncture-core derivatives until
+ * end_puncture_block(). Without BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT: the
+ * whole block is explicit if is_puncture_block. With it, each 1D derivative
+ * pass takes the explicit value at points in the core, the configured one
+ * beyond the ramp, and (1 - w) explicit + w configured between, w smooth.
+ * @return false (and nothing selected) when no point of the block is explicit
+ */
+bool begin_puncture_block(const double *pmin, const double *pmax,
+                          const unsigned int *sz, unsigned int pw);
+void end_puncture_block();
 #endif
 
 void deriv42_x_wrapper(double *const Dxu, const double *const u,

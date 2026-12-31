@@ -177,6 +177,18 @@ set(BSSN_INCLUDE_DIRS
   ${CMAKE_CURRENT_SOURCE_DIR}
   ${CMAKE_CURRENT_SOURCE_DIR}/include
   ${CMAKE_CURRENT_SOURCE_DIR}/scripts
+  # Needed by cceWorldtube.cpp for bssn2adm.h / bssn2adm_derivs.h.
+  # DENDRO_dendrolib_DIR is set unconditionally in the top-level
+  # Dendro-GR/CMakeLists.txt (either to a user-provided path or the
+  # FetchContent-fetched source dir) before this file is processed, so it
+  # is safe to reference here even though every other use of this
+  # variable in this file is currently commented out (disabled test
+  # executables). This was NOT previously on BSSN_GR's include path --
+  # note that dendrolib/GR/include/adm2bssn.h is consequently unreachable
+  # from here too, which is why BSSN_GR/src/TwoPunctures.cpp uses its own
+  # separate, sympy-generated copy at BSSN_GR/include/adm2bssn.h instead
+  # (see Dendro_CCE_v2.0.md Appendix for this whole investigation).
+  ${DENDRO_dendrolib_DIR}/GR/include
 )
 
 if(DEFINED CHECK_GIT_INCLUDE_PATH)
@@ -281,6 +293,48 @@ macro(bssn_add_executable TARGET_NAME)
 endmacro()
 
 bssn_add_executable(bssnSolver src/bssngr_main.cpp src/bssnAEH.cpp src/bssnCtx.cpp)
+
+# HDF5 is only actually needed by bssnSolver, so cceH5Dat.cpp (the CCE
+# worldtube writer's HDF5 I/O, normally a dendrolib/IO/src/ file) is
+# compiled directly as one of bssnSolver's OWN sources here, rather than
+# being part of the shared dendro5 static library. This is deliberate, not
+# an oversight: dendro5 is a STATIC library, and CMake must put even
+# PRIVATE link dependencies on the link line of any DIRECT consumer (so the
+# archive's own object files can resolve their symbols if the linker pulls
+# them in) -- PRIVATE only suppresses propagation to a SECOND hop, not the
+# first. So when cceH5Dat.cpp was compiled into dendro5 (even with HDF5
+# marked PRIVATE there), every DIRECT dendro5 consumer -- including tpid,
+# bssnWAMRTest, and checkDerivs, none of which touch HDF5 at all -- still
+# ended up dynamically linking it. This caused a real SIGILL crash in tpid
+# on BYU's Marylou cluster (confirmed via `ldd ./tpid | grep hdf5` still
+# showing it linked even after the PRIVATE fix): HDF5's static initializers
+# apparently ran CPU-incompatible code at process-load time on some nodes,
+# even though tpid's own code never calls a single HDF5 function. Compiling
+# cceH5Dat.cpp directly into bssnSolver instead means dendro5 itself never
+# has any reference to HDF5 in its own build, so nothing else that links
+# dendro5 is affected -- only bssnSolver, the one target that genuinely
+# needs it, sees HDF5 at all. See dendrolib/CMakeLists.txt's matching note
+# near its HDF5-removal for the other half of this story.
+option(BSSN_ENABLE_CCE "bssnSolver can write the CCE worldtube file (needs a parallel HDF5)" OFF)
+if(BSSN_ENABLE_CCE)
+  find_package(HDF5 REQUIRED COMPONENTS C)
+  if(NOT HDF5_IS_PARALLEL)
+    message(FATAL_ERROR "Found HDF5 is not parallel-enabled. Set HDF5_ROOT to "
+                         "point at a parallel HDF5 install before configuring "
+                         "(e.g. on Marylou: export HDF5_ROOT=/apps/spack/root/"
+                         "opt/spack/linux-rhel9-haswell/gcc-13.2.0/hdf5-1.14.3-"
+                         "bm4v3i5etjrhiz6nkugaamp2bjytgoxt).")
+  endif()
+  target_sources(bssnSolver PRIVATE src/cceWorldtube.cpp ${DENDRO_dendrolib_DIR}/IO/src/cceH5Dat.cpp)
+  target_compile_definitions(bssnSolver PRIVATE BSSN_ENABLE_CCE)
+  target_link_libraries(bssnSolver PRIVATE ${HDF5_C_LIBRARIES})
+  target_include_directories(bssnSolver PRIVATE ${HDF5_INCLUDE_DIRS})
+  # a worldtube file continued after a kill and a restore; exits nonzero on fail
+  bssn_add_executable(testCceRestart src/testCceRestart.cpp src/cceWorldtube.cpp ${DENDRO_dendrolib_DIR}/IO/src/cceH5Dat.cpp)
+  target_link_libraries(testCceRestart PRIVATE ${HDF5_C_LIBRARIES})
+  target_include_directories(testCceRestart PRIVATE ${HDF5_INCLUDE_DIRS})
+endif()
+
 bssn_add_executable(tpid src/TPID.cpp)
 bssn_add_executable(bssnWAMRTest src/gr_wamr_test.cpp)
 bssn_add_executable(checkDerivs src/checkDerivatives.cpp)
@@ -309,6 +363,9 @@ bssn_add_executable(testCheckpointWithdraw src/testCheckpointWithdraw.cpp src/bs
 if(BSSN_RK_FUSE AND DENDRO_HYBRID_OMP AND DENDRO_ZIP_PLAN AND NOT BSSN_ENABLE_CUDA)
   bssn_add_executable(testRkUpdateInRhs src/testRkUpdateInRhs.cpp src/bssnAEH.cpp src/bssnCtx.cpp)
 endif()
+# what the par reader says about ignored and unknown keys, and the constraint
+# damping form; takes a par file, one rank, exits nonzero on fail
+bssn_add_executable(testParWarnings src/testParWarnings.cpp)
 # negative values for unsigned par keys are rejected; exits nonzero on fail
 bssn_add_executable(testNegativeUnsigned src/testNegativeUnsigned.cpp)
 # which blocks is_puncture_block marks, puncture on a face, an edge and a corner; exits nonzero on fail

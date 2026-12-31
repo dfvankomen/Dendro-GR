@@ -175,6 +175,12 @@ int main(int argc, char** argv) {
         MPI_Abort(comm, 1);
     }
 
+    if (bssn::BSSN_CAHD_ETIENNE) {
+        if (!rank)
+            std::cerr << RED << "BSSN_CAHD_FORM = \"etienne\": the GPU kernels "
+                      << "have only the production form" << NRM << std::endl;
+        MPI_Abort(comm, 1);
+    }
     if (!rank)
         for (const std::string& term : bssn::gpuIgnoredTerms())
             std::cerr << YLW << "WARNING: " << NRM << term

@@ -1,8 +1,9 @@
 /**
  * @brief The BSSN right-hand side of flat space is zero, on interior blocks and
- * at every outer wall, and the constraint damping does not depend on which axis
- * is the coarse one.
- * Oracles: Minkowski is a fixed point; swapping x and y swaps the result.
+ * at every outer wall, the constraint damping does not depend on which axis is
+ * the coarse one, and its two forms have the coefficients they are defined by.
+ * Oracles: Minkowski is a fixed point; swapping x and y swaps the result;
+ * C dx^2 / (dt (1 + 10 dx^2)) and C dt dx / dx_min.
  */
 #include <mpi.h>
 
@@ -124,6 +125,35 @@ double axisSwapError() {
     return size > 1e-3 ? worst : HUGE_VAL;  // the damping must act
 }
 
+// how far the ratio of the two forms' damping terms is from its definition, on
+// a block one level above the finest
+double etienneRatioError() {
+    const double h = 0.2, dt = 0.025, C = 0.06;
+    BSSN_RK45_TIME_STEP_SIZE = dt;
+    BSSN_CURRENT_MIN_DX      = h / 2;
+    Block b(h, h, h);
+    const unsigned int n = b.n, mid = n / 2 * (1 + n * (1 + n));
+    for (unsigned int i = 0; i < b.size; i++)
+        b.data[U_CHI * b.size + i] =
+            1 + 0.1 * std::sin(0.2 * (i % n)) * std::cos(0.25 * (i / n % n));
+    auto chi_rhs = [&](double c, bool etienne) {
+        BSSN_CAHD_C       = c;
+        BSSN_CAHD_ETIENNE = etienne;
+        b.rhs(0);
+        return b.out[U_CHI * b.size + mid];
+    };
+    const double none = chi_rhs(0, false);
+    const double got =
+        (chi_rhs(C, true) - none) / (chi_rhs(C, false) - none);
+    BSSN_CAHD_C       = 0;
+    BSSN_CAHD_ETIENNE = false;
+    const double want = (dt * h / BSSN_CURRENT_MIN_DX) /
+                        (h * h / (dt * (1 + 10 * h * h)));
+    printf("     Etienne / production damping %.6f, defined as %.6f\n", got,
+           want);
+    return std::fabs(got - want);
+}
+
 #endif
 
 void setUpDerivatives() {
@@ -161,6 +191,7 @@ int main(int argc, char** argv) {
 
 #ifdef BSSN_ENABLE_SSL_HD  // the other kernels have no constraint damping
     check("constraint damping, axes swapped", axisSwapError(), tol);
+    check("constraint damping, Etienne form", etienneRatioError(), tol);
 #endif
 
     printf("%d checks, %d failed\n", checks, failures);

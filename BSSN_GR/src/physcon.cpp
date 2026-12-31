@@ -125,8 +125,7 @@ void physical_constraints(double **uZipConVars, const double **uZipVars,
     // the data. Identical while the configured type is explicit (E6 and E6Simd
     // are bit-identical); it is compact types that make the fallback real.
     // The toggle is thread-local, so this is safe inside the threaded loop.
-    const bool puncture_block = is_puncture_block(pmin, pmax, sz, PW);
-    if (puncture_block) set_block_explicit_derivs(true);
+    const bool puncture_block = begin_puncture_block(pmin, pmax, sz, PW);
     const bool bdy_second = is_bdy_second_block(bflag);
     if (bdy_second) set_block_explicit_second(true);
 #endif
@@ -136,7 +135,7 @@ void physical_constraints(double **uZipConVars, const double **uZipVars,
 #include "constraint_derivs.h"
 #endif
 #ifdef DENDRO_USE_NEW_DERIVS
-    if (puncture_block) set_block_explicit_derivs(false);
+    if (puncture_block) end_puncture_block();
     if (bdy_second) set_block_explicit_second(false);
 #endif
     bssn::timer::t_cons_deriv.stop();

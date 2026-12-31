@@ -56,6 +56,9 @@ int main(int argc, char** argv) {
 
     auto entries = std::make_tuple(
         Entry<double>("BSSN_NOISE_AMP", bssn::BSSN_NOISE_AMP, 0.125),
+        Entry<Str>("BSSN_CAHD_FORM", bssn::BSSN_CAHD_FORM, "etienne"),
+        Entry<double>("BSSN_CAHD_ETIENNE_C", bssn::BSSN_CAHD_ETIENNE_C, 0.25),
+        Entry<bool>("BSSN_BLOCKS_MIRROR_Z", bssn::BSSN_BLOCKS_MIRROR_Z, true),
         Entry<Str>("BSSN_HYBRID_RHS_SCHEDULE", bssn::BSSN_HYBRID_RHS_SCHEDULE,
                    "static,4"),
         Entry<bool>("BSSN_RK_UPDATE_IN_RHS", bssn::BSSN_RK_UPDATE_IN_RHS,
@@ -93,6 +96,12 @@ int main(int argc, char** argv) {
                             bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS, 5),
         Entry<double>("BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS",
                       bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS, 0.375),
+        Entry<bool>("BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT",
+                    bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT, true),
+        Entry<double>("BSSN_DERIV_PUNCTURE_CORE_POINTS",
+                      bssn::BSSN_DERIV_PUNCTURE_CORE_POINTS, 30.5),
+        Entry<double>("BSSN_DERIV_PUNCTURE_RAMP_POINTS",
+                      bssn::BSSN_DERIV_PUNCTURE_RAMP_POINTS, 24.5),
         Entry<bool>("BSSN_ZIP_AVERAGE", bssn::BSSN_ZIP_AVERAGE, true),
         Entry<Str>("BSSN_DERIV_PUNCTURE_FALLBACK_FIRST",
                    bssn::BSSN_DERIV_PUNCTURE_FALLBACK_FIRST, "E4"),
@@ -112,6 +121,13 @@ int main(int argc, char** argv) {
     bssn::readParamFile(dump, MPI_COMM_WORLD);
     std::apply([](const auto&... e) { (e.check(), ...); }, entries);
     std::remove(dump);
+
+    // the reader hands the block rule to dendrolib
+    if (!octree2BlockMirrorZ()) {
+        std::cout << "FAIL BSSN_BLOCKS_MIRROR_Z not set in dendrolib"
+                  << std::endl;
+        failures++;
+    }
 
     // the reader stamps the name each time, so only the stamps may differ
     const std::string& logBack = bssn::DENDRO_LOG_FILE;

@@ -422,6 +422,12 @@ int main(int argc, char** argv) {
     // 1 . read the parameter file.
     if (!rank) std::cout << " reading parameter file :" << argv[1] << std::endl;
     bssn::readParamFile(argv[1], comm);
+    if (bssn::BSSN_CAHD_ETIENNE) {
+        if (!rank)
+            std::cerr << RED << "BSSN_CAHD_FORM = \"etienne\": the GPU kernels "
+                      << "have only the production form" << NRM << std::endl;
+        MPI_Abort(comm, 1);
+    }
 
     int root = std::min(1, npes - 1);
     bssn::dumpParamFile(std::cout, root, comm);

@@ -222,11 +222,17 @@ void bssnrhs(double **unzipVarsRHS, const double **uZipVars,
     const double lambda_f[2]             = {BSSN_LAMBDA_F[0], BSSN_LAMBDA_F[1]};
 
     // for CAHD we need also need dt, dx_i, and dx_min
-    const double dt                      = bssn::BSSN_RK45_TIME_STEP_SIZE;
     // dx_i is the block's smallest spacing
     const double dx_i                    = std::min({hx, hy, hz});
     // dx_min is the minimum resolution of the entire grid
     const double dx_min                  = bssn::BSSN_CURRENT_MIN_DX;
+    // the generated term is C chi dx_i^2 / (dt (1 + 10 dx_i^2)) H; this dt
+    // turns it into the Etienne form, C chi (dt dx_i / dx_min) H
+    const double dt =
+        bssn::BSSN_CAHD_ETIENNE
+            ? dx_i * dx_min /
+                  (bssn::BSSN_RK45_TIME_STEP_SIZE * (1.0 + 10.0 * dx_i * dx_i))
+            : bssn::BSSN_RK45_TIME_STEP_SIZE;
     // and then the new parameter
     const double BSSN_CAHD_C             = bssn::BSSN_CAHD_C;
 

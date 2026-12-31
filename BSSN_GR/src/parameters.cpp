@@ -55,6 +55,9 @@ double BSSN_EPSILON_CAKO_GAUGE                         = 0.99;
 double BSSN_EPSILON_CAKO_OTHER                         = 0.3;
 bool BSSN_CAKO_ENABLED                                 = false;
 double BSSN_CAHD_C                                     = 0.0;
+std::string BSSN_CAHD_FORM                             = "";
+double BSSN_CAHD_ETIENNE_C                             = -1.0;
+bool BSSN_CAHD_ETIENNE                                 = false;
 
 double BSSN_LOAD_IMB_TOL                               = 0.1;
 unsigned int BSSN_SPLIT_FIX                            = 2;
@@ -169,6 +172,9 @@ std::vector<dendroderivs::DendroDerivatives*> BSSN_DERIVS_POOL;
 // Puncture-block explicit fallback (default ON, just the containing blocks).
 unsigned int BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS       = 1;
 double BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS              = 0.0;
+bool BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT             = false;
+double BSSN_DERIV_PUNCTURE_CORE_POINTS                  = 0.0;
+double BSSN_DERIV_PUNCTURE_RAMP_POINTS                  = 0.0;
 bool BSSN_ZIP_AVERAGE                                   = false;
 std::string BSSN_DERIV_PUNCTURE_FALLBACK_FIRST          = "auto";
 std::string BSSN_DERIV_PUNCTURE_FALLBACK_SECOND         = "auto";
@@ -176,6 +182,7 @@ std::string BSSN_DERIV_PUNCTURE_FALLBACK_SECOND         = "auto";
 bool BSSN_DERIV_BDY_EXPLICIT_SECOND                     = false;
 unsigned int BSSN_DERIV_BDY_EXPLICIT_SECOND_ROWS        = 0;
 #endif
+bool BSSN_BLOCKS_MIRROR_Z                               = false;
 
 unsigned int BSSN_SOMMERFELD_LAYERS                      = 1;
 
@@ -312,6 +319,43 @@ struct ParameterInformation {
           default_value(var) {}
 };
 
+// Sets BSSN_CAHD_ETIENNE and, for that form, puts its coefficient in
+// BSSN_CAHD_C.
+// CITE: Etienne 2024, arXiv:2404.01137
+static void resolve_cahd_form() {
+    BSSN_CAHD_ETIENNE = false;
+    if (BSSN_CAHD_FORM != "etienne") {
+        if (!BSSN_CAHD_FORM.empty() && BSSN_CAHD_FORM != "production")
+            throw std::runtime_error(
+                "BSSN_CAHD_FORM must be \"etienne\" or \"production\", not \"" +
+                BSSN_CAHD_FORM + "\"");
+        if (BSSN_CAHD_ETIENNE_C >= 0)
+            throw std::runtime_error(
+                "BSSN_CAHD_ETIENNE_C needs BSSN_CAHD_FORM = \"etienne\"");
+        return;
+    }
+#if !defined(BSSN_ENABLE_SSL_HD) || defined(BSSN_USE_CASCADE) || \
+    defined(BSSN_USE_NAIVE) || defined(BSSN_ENABLE_CUDA)
+    throw std::runtime_error(
+        "BSSN_CAHD_FORM = \"etienne\": this build's right-hand side has no "
+        "such damping");
+#endif
+    if (BSSN_CAHD_ETIENNE_C < 0) {
+        // C is a production-form value: an Etienne-scale one (0.96 for 0.06 at
+        // CFL 0.25) in that key would be divided by CFL^2 again
+        if (BSSN_CAHD_C > 0.2)
+            throw std::runtime_error(
+                "BSSN_CAHD_C = " + std::to_string(BSSN_CAHD_C) +
+                " looks like an Etienne-form coefficient; set "
+                "BSSN_CAHD_ETIENNE_C for that form");
+        // the same damping as the production form on the finest level
+        BSSN_CAHD_ETIENNE_C =
+            std::max(BSSN_CAHD_C, 0.0) / (BSSN_CFL_FACTOR * BSSN_CFL_FACTOR);
+    }
+    BSSN_CAHD_C       = BSSN_CAHD_ETIENNE_C;
+    BSSN_CAHD_ETIENNE = true;
+}
+
 void readParamTOMLFile(const char* fName, MPI_Comm comm) {
     int rank, npes;
     MPI_Comm_rank(comm, &rank);
@@ -319,7 +363,13 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
 
     auto parFile = toml::parse(fName);
     std::unordered_set<std::string> used_params;
-    std::vector<std::string> unused_aeh_params;
+    std::vector<std::string> unused_section_params;
+    auto list_unknown = [&](const std::string& section,
+                            const std::unordered_set<std::string>& known) {
+        for (const auto& [key, _] : parFile[section].as_table())
+            if (!known.count(key))
+                unused_section_params.push_back(section + "." + key);
+    };
 
     // BSSN_RK_TYPE may be given as a method-name string (e.g. "RK6_TSRK");
     // normalize it to its integer id so the generic reader below is unchanged.
@@ -366,8 +416,8 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
     auto set_param = [&](auto& pardata, const ParameterInformation& param) {
         // so, if it has the key then we set it, if not we print a warning
         if (pardata.contains(param.key)) {
-            // insert the key as used:
-            used_params.insert(param.key);
+            // a section's keys are checked by list_unknown
+            if (&pardata == &parFile) used_params.insert(param.key);
             if (auto* p =
                     std::any_cast<std::reference_wrapper<std::vector<int>>>(
                         &param.value_reference)) {
@@ -511,12 +561,7 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
         {"BSSN_GRID_MAX_X", bssn::BSSN_GRID_MAX_X},
         {"BSSN_GRID_MAX_Y", bssn::BSSN_GRID_MAX_Y},
         {"BSSN_GRID_MAX_Z", bssn::BSSN_GRID_MAX_Z},
-        {"ETA_CONST", bssn::ETA_CONST},
-        {"ETA_R0", bssn::ETA_R0},
-        {"ETA_DAMPING", bssn::ETA_DAMPING},
-        {"ETA_DAMPING_EXP", bssn::ETA_DAMPING_EXP},
         {"CHI_FLOOR", bssn::CHI_FLOOR},
-        {"BSSN_TRK0", bssn::BSSN_TRK0},
         {"KO_DISS_SIGMA", bssn::KO_DISS_SIGMA},
         {"BSSN_NOISE_AMP", bssn::BSSN_NOISE_AMP, UseInitialValue},
 #ifdef DENDRO_USE_NEW_DERIVS
@@ -544,6 +589,12 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
          bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS, UseInitialValue},
         {"BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS",
          bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS, UseInitialValue},
+        {"BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT",
+         bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT, UseInitialValue},
+        {"BSSN_DERIV_PUNCTURE_CORE_POINTS",
+         bssn::BSSN_DERIV_PUNCTURE_CORE_POINTS, UseInitialValue},
+        {"BSSN_DERIV_PUNCTURE_RAMP_POINTS",
+         bssn::BSSN_DERIV_PUNCTURE_RAMP_POINTS, UseInitialValue},
         {"BSSN_ZIP_AVERAGE", bssn::BSSN_ZIP_AVERAGE, UseInitialValue},
         {"BSSN_DERIV_PUNCTURE_FALLBACK_FIRST",
          bssn::BSSN_DERIV_PUNCTURE_FALLBACK_FIRST, UseInitialValue},
@@ -554,9 +605,9 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
         {"BSSN_DERIV_BDY_EXPLICIT_SECOND_ROWS",
          bssn::BSSN_DERIV_BDY_EXPLICIT_SECOND_ROWS, UseInitialValue},
 #endif
+        {"BSSN_BLOCKS_MIRROR_Z", bssn::BSSN_BLOCKS_MIRROR_Z, UseInitialValue},
         {"BSSN_SOMMERFELD_LAYERS", bssn::BSSN_SOMMERFELD_LAYERS,
          UseInitialValue},
-        {"BSSN_ETA_R0", bssn::BSSN_ETA_R0},
         // eta power 0 is added later
         {"BSSN_USE_WAVELET_TOL_FUNCTION", bssn::BSSN_USE_WAVELET_TOL_FUNCTION},
         {"BSSN_WAVELET_TOL", bssn::BSSN_WAVELET_TOL},
@@ -618,6 +669,13 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
         {"RIT_ETA_OUTER", bssn::RIT_ETA_OUTER, UseInitialValue},
         {"RIT_ETA_CENTRAL", bssn::RIT_ETA_CENTRAL, UseInitialValue},
         {"RIT_ETA_WIDTH", bssn::RIT_ETA_WIDTH, UseInitialValue},
+        // the evolution ignores these (see ignored_keys below)
+        {"ETA_CONST", bssn::ETA_CONST, UseInitialValue},
+        {"ETA_R0", bssn::ETA_R0, UseInitialValue},
+        {"ETA_DAMPING", bssn::ETA_DAMPING, UseInitialValue},
+        {"ETA_DAMPING_EXP", bssn::ETA_DAMPING_EXP, UseInitialValue},
+        {"BSSN_ETA_R0", bssn::BSSN_ETA_R0, UseInitialValue},
+        {"BSSN_TRK0", bssn::BSSN_TRK0, UseInitialValue},
         {"BSSN_KO_SIGMA_SCALE_BY_CONFORMAL",
          bssn::BSSN_KO_SIGMA_SCALE_BY_CONFORMAL, UseInitialValue},
         {"BSSN_KO_SIGMA_SCALE_BY_CONFORMAL_POST_MERGER_ONLY",
@@ -628,6 +686,8 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
         {"BSSN_EPSILON_CAKO_OTHER", bssn::BSSN_EPSILON_CAKO_OTHER,
          UseInitialValue},
         {"BSSN_CAHD_C", bssn::BSSN_CAHD_C, UseInitialValue},
+        {"BSSN_CAHD_FORM", bssn::BSSN_CAHD_FORM, UseInitialValue},
+        {"BSSN_CAHD_ETIENNE_C", bssn::BSSN_CAHD_ETIENNE_C, UseInitialValue},
         // lambda and xi are added later
         {"BSSN_ELE_ORDER", bssn::BSSN_ELE_ORDER, UseInitialValue},
         {"BSSN_HYBRID_RHS_SCHEDULE", bssn::BSSN_HYBRID_RHS_SCHEDULE,
@@ -748,6 +808,18 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
                                parFile["BSSN_BH2"]["SPIN_PHI"].as_floating());
     used_params.insert("BSSN_BH1");
     used_params.insert("BSSN_BH2");
+    for (const char* bh : {"BSSN_BH1", "BSSN_BH2"})
+        list_unknown(bh, {"MASS", "X", "Y", "Z", "V_X", "V_Y", "V_Z", "SPIN",
+                          "SPIN_THETA", "SPIN_PHI"});
+
+    resolve_cahd_form();
+    if (parFile.contains("BSSN_TIME_STEPPER")) {
+        const std::string stepper = parFile["BSSN_TIME_STEPPER"].as_string();
+        if (stepper != "global")
+            throw std::runtime_error("BSSN_TIME_STEPPER = \"" + stepper +
+                                     "\": this build has only \"global\"");
+        used_params.insert("BSSN_TIME_STEPPER");
+    }
 
     // update some values based on the ONLY param
     if (bssn::BSSN_KO_SIGMA_SCALE_BY_CONFORMAL_POST_MERGER_ONLY) {
@@ -784,14 +856,18 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
     used_params.insert("BSSN_LAMBDA");
     used_params.insert("BSSN_LAMBDA_F");
 
-    bssn::BSSN_XI[0] = (unsigned int)parFile["BSSN_XI"][0].as_integer();
-    bssn::BSSN_XI[1] = (unsigned int)parFile["BSSN_XI"][1].as_integer();
-    bssn::BSSN_XI[2] = (unsigned int)parFile["BSSN_XI"][2].as_integer();
-    used_params.insert("BSSN_XI");
+    if (parFile.contains("BSSN_XI")) {
+        bssn::BSSN_XI[0] = (unsigned int)parFile["BSSN_XI"][0].as_integer();
+        bssn::BSSN_XI[1] = (unsigned int)parFile["BSSN_XI"][1].as_integer();
+        bssn::BSSN_XI[2] = (unsigned int)parFile["BSSN_XI"][2].as_integer();
+        used_params.insert("BSSN_XI");
+    }
 
-    bssn::BSSN_ETA_POWER[0] = parFile["BSSN_ETA_POWER"][0].as_floating();
-    bssn::BSSN_ETA_POWER[1] = parFile["BSSN_ETA_POWER"][1].as_floating();
-    used_params.insert("BSSN_ETA_POWER");
+    if (parFile.contains("BSSN_ETA_POWER")) {
+        bssn::BSSN_ETA_POWER[0] = parFile["BSSN_ETA_POWER"][0].as_floating();
+        bssn::BSSN_ETA_POWER[1] = parFile["BSSN_ETA_POWER"][1].as_floating();
+        used_params.insert("BSSN_ETA_POWER");
+    }
 
     if (BSSN_NUM_REFINE_VARS > BSSN_NUM_VARS) {
         std::cout << "Error[parameter file]: Number of refine variables should "
@@ -914,6 +990,7 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
     TPID::center_offset[1] = parFile["TPID_CENTER_OFFSET"]["Y"].as_floating();
     TPID::center_offset[2] = parFile["TPID_CENTER_OFFSET"]["Z"].as_floating();
     used_params.insert("TPID_CENTER_OFFSET");
+    list_unknown("TPID_CENTER_OFFSET", {"X", "Y", "Z"});
 
     // extractio parameters that need to be read separately
     if (GW::BSSN_GW_NUM_RADAII == 0 ||
@@ -975,6 +1052,31 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
     if (!(BSSN_CONSTRAINT_FAR_R >= 0.0) || std::isinf(BSSN_CONSTRAINT_FAR_R))
         throw std::runtime_error(
             "BSSN_CONSTRAINT_FAR_R must be finite and nonnegative");
+#ifdef DENDRO_USE_NEW_DERIVS
+    if (BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT &&
+        !(BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS > 0.0) &&
+        !(BSSN_DERIV_PUNCTURE_CORE_POINTS > 0.0))
+        throw std::runtime_error(
+            "BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT needs "
+            "BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS or "
+            "BSSN_DERIV_PUNCTURE_CORE_POINTS > 0");
+    for (const double p :
+         {BSSN_DERIV_PUNCTURE_CORE_POINTS, BSSN_DERIV_PUNCTURE_RAMP_POINTS})
+        if (!(p >= 0.0) || std::isinf(p) ||
+            (p > 0.0 && !BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT))
+            throw std::runtime_error(
+                "BSSN_DERIV_PUNCTURE_CORE_POINTS and "
+                "BSSN_DERIV_PUNCTURE_RAMP_POINTS must be finite, nonnegative, "
+                "and used with BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT");
+#if defined(BSSN_USE_CASCADE_AVX512_FUSED) ||    \
+    defined(BSSN_USE_CASCADE_IR_AVX512_FUSED) || \
+    defined(BSSN_USE_CASCADE_IR_AVX_FUSED) || defined(BSSN_USE_CASCADE_AVX_FUSED)
+    if (BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT)
+        throw std::runtime_error(
+            "BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT is untested with the fused "
+            "cascade kernels");
+#endif
+#endif
 
     BSSN_PADDING_WIDTH = BSSN_ELE_ORDER >> 1u;
     bssn::BSSN_BH_LOC[0] =
@@ -1028,14 +1130,56 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
             set_param(aeh_pars, param);
         }
 
-        for (const auto& [key, _] : aeh_pars.as_table()) {
-            const bool known = std::any_of(
-                aehParsList.begin(), aehParsList.end(),
-                [&](const ParameterInformation& p) { return p.key == key; });
-            if (!known) unused_aeh_params.push_back("AEH_PARAMS." + key);
-        }
+        std::unordered_set<std::string> known;
+        for (const auto& param : aehParsList) known.insert(param.key);
+        list_unknown("AEH_PARAMS", known);
 
         used_params.insert("AEH_PARAMS");
+    }
+
+    // Derived default for CCE_EXTRACTION_RADIUS: max of GW::BSSN_GW_RADAII
+    // (assumes GW::BSSN_GW_RADAII/BSSN_GW_NUM_RADAII have already been
+    // parsed by this point in the function -- true as of this writing
+    // since the GW block is parsed earlier, but NOT re-verified after
+    // this edit; if that ordering ever changes this default silently
+    // falls back to the placeholder 100.0 set in the CCE namespace
+    // defaults above instead of erroring, which is worth double-checking
+    // at build/first-run time).
+    if (GW::BSSN_GW_NUM_RADAII > 0) {
+        CCE::CCE_EXTRACTION_RADIUS = GW::BSSN_GW_RADAII[0];
+        for (unsigned int i = 1; i < GW::BSSN_GW_NUM_RADAII; i++) {
+            if (GW::BSSN_GW_RADAII[i] > CCE::CCE_EXTRACTION_RADIUS) {
+                CCE::CCE_EXTRACTION_RADIUS = GW::BSSN_GW_RADAII[i];
+            }
+        }
+    }
+
+    // if the parFile has the CCE "dictionary" -- mirrors the AEH_PARAMS
+    // block above exactly. CCE_EXTRACTION_RADIUS is parsed here too (with
+    // UseInitialValue, i.e. it can override the max-of-GW-radii default
+    // computed just above, per the project's note that an explicit
+    // override should remain possible).
+    if (parFile.contains("CCE_PARAMS")) {
+        auto cce_pars                                 = parFile["CCE_PARAMS"];
+
+        std::vector<ParameterInformation> cceParsList = {
+            {"CCE_ENABLED", CCE::CCE_ENABLED, UseInitialValue},
+            {"CCE_OUTPUT_FREQ", CCE::CCE_OUTPUT_FREQ, UseInitialValue},
+            {"CCE_OUTPUT_FILE", CCE::CCE_OUTPUT_FILE, UseInitialValue},
+            {"CCE_LMAX", CCE::CCE_LMAX, UseInitialValue},
+            {"CCE_FILTER_LMAX", CCE::CCE_FILTER_LMAX, UseInitialValue},
+            {"CCE_EXTRACTION_RADIUS", CCE::CCE_EXTRACTION_RADIUS,
+             UseInitialValue}};
+
+        for (const auto& param : cceParsList) {
+            set_param(cce_pars, param);
+        }
+
+        std::unordered_set<std::string> known;
+        for (const auto& param : cceParsList) known.insert(param.key);
+        list_unknown("CCE_PARAMS", known);
+
+        used_params.insert("CCE_PARAMS");
     }
 
     bool is_bbh_temp = false;
@@ -1159,8 +1303,44 @@ void readParamTOMLFile(const char* fName, MPI_Comm comm) {
         }
     }
 
+#if !defined(BSSN_ENABLE_CUDA) && \
+    (defined(BSSN_ENABLE_SSL_HD) || \
+     !(defined(USE_ROCHESTER_GAUGE) || defined(USE_ETA_FUNC)))
+    // gauge keys that no right-hand side of this build reads. ETA_CONST also
+    // scales compute_lts_ts_offset, which only the ExplicitNUTS stepper calls
+    std::vector<std::string> ignored_keys;
+    auto check_ignored = [&](const char* key, bool matches_run) {
+        if (parFile.contains(key) && !matches_run)
+            ignored_keys.push_back(std::string(key) + " = " +
+                                   toml::format(parFile[key]));
+    };
+    check_ignored("ETA_CONST", bssn::ETA_CONST == bssn::RIT_ETA_CENTRAL);
+    check_ignored("ETA_R0", bssn::ETA_R0 == bssn::RIT_ETA_WIDTH);
+    for (const char* key :
+         {"ETA_DAMPING", "ETA_DAMPING_EXP", "BSSN_ETA_R0", "BSSN_ETA_POWER"})
+        check_ignored(key, false);
+    check_ignored("BSSN_XI", !bssn::BSSN_XI[0] && !bssn::BSSN_XI[1] &&
+                                 !bssn::BSSN_XI[2]);
+    check_ignored("BSSN_TRK0", bssn::BSSN_TRK0 == 0.0);
+    if (!ignored_keys.empty() && rank == 0) {
+        std::cout << YLW
+                  << "WARNING: the evolution ignores these gauge keys of the "
+                     "TOML file:"
+                  << std::endl;
+        for (const auto& key : ignored_keys)
+            std::cout << "\t -- " << key << std::endl;
+        std::cout << "\tThe CPU kernels damp the shift with eta = " << bssn::RIT_ETA_OUTER
+                  << " + " << bssn::RIT_ETA_CENTRAL - bssn::RIT_ETA_OUTER
+                  << " exp(-(r/" << bssn::RIT_ETA_WIDTH
+                  << ")^4), set by RIT_ETA_OUTER, RIT_ETA_CENTRAL and "
+                     "RIT_ETA_WIDTH; the GPU kernels have 0.25, 2 and 40 "
+                     "compiled in."
+                  << NRM << std::endl;
+    }
+#endif
+
     // find the unused ones
-    std::vector<std::string> unused_params = unused_aeh_params;
+    std::vector<std::string> unused_params = unused_section_params;
     for (const auto& key : all_params_in_parfile) {
         if (used_params.find(key) == used_params.end()) {
             unused_params.push_back(key);
@@ -1317,6 +1497,12 @@ void writeParamTOMLFile(const char* fName, MPI_Comm comm) {
              bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_NBLOCKS},
             {"BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS",
              bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_RADIUS},
+            {"BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT",
+             bssn::BSSN_DERIV_PUNCTURE_EXPLICIT_PER_POINT},
+            {"BSSN_DERIV_PUNCTURE_CORE_POINTS",
+             bssn::BSSN_DERIV_PUNCTURE_CORE_POINTS},
+            {"BSSN_DERIV_PUNCTURE_RAMP_POINTS",
+             bssn::BSSN_DERIV_PUNCTURE_RAMP_POINTS},
             {"BSSN_ZIP_AVERAGE", bssn::BSSN_ZIP_AVERAGE},
             {"BSSN_DERIV_PUNCTURE_FALLBACK_FIRST",
              bssn::BSSN_DERIV_PUNCTURE_FALLBACK_FIRST},
@@ -1325,6 +1511,7 @@ void writeParamTOMLFile(const char* fName, MPI_Comm comm) {
             {"BSSN_DERIV_BDY_EXPLICIT_SECOND",
              bssn::BSSN_DERIV_BDY_EXPLICIT_SECOND},
 #endif
+            {"BSSN_BLOCKS_MIRROR_Z", bssn::BSSN_BLOCKS_MIRROR_Z},
             {"BSSN_ETA_R0", bssn::BSSN_ETA_R0},
             {"BSSN_USE_WAVELET_TOL_FUNCTION",
              bssn::BSSN_USE_WAVELET_TOL_FUNCTION},
@@ -1385,6 +1572,8 @@ void writeParamTOMLFile(const char* fName, MPI_Comm comm) {
             {"BSSN_EPSILON_CAKO_GAUGE", bssn::BSSN_EPSILON_CAKO_GAUGE},
             {"BSSN_EPSILON_CAKO_OTHER", bssn::BSSN_EPSILON_CAKO_OTHER},
             {"BSSN_CAHD_C", bssn::BSSN_CAHD_C},
+            {"BSSN_CAHD_FORM", bssn::BSSN_CAHD_FORM},
+            {"BSSN_CAHD_ETIENNE_C", bssn::BSSN_CAHD_ETIENNE_C},
             {"BSSN_ELE_ORDER", bssn::BSSN_ELE_ORDER},
             {"BSSN_CFL_FACTOR", bssn::BSSN_CFL_FACTOR},
             {"BSSN_VTU_Z_SLICE_ONLY", bssn::BSSN_VTU_Z_SLICE_ONLY},
@@ -1537,6 +1726,21 @@ void writeParamTOMLFile(const char* fName, MPI_Comm comm) {
             root["AEH_PARAMS"] = aeh_root;
         }
 
+        if (CCE::CCE_ENABLED) {
+            toml::value cce_root;
+            std::vector<ParameterInformation> cceParsList = {
+                {"CCE_ENABLED", CCE::CCE_ENABLED},
+                {"CCE_OUTPUT_FREQ", CCE::CCE_OUTPUT_FREQ},
+                {"CCE_OUTPUT_FILE", CCE::CCE_OUTPUT_FILE},
+                {"CCE_LMAX", CCE::CCE_LMAX},
+                {"CCE_FILTER_LMAX", CCE::CCE_FILTER_LMAX},
+                {"CCE_EXTRACTION_RADIUS", CCE::CCE_EXTRACTION_RADIUS}};
+            for (const auto& param : cceParsList) {
+                add_param(cce_root, param);
+            }
+            root["CCE_PARAMS"] = cce_root;
+        }
+
         std::ofstream ofs(fName);
         if (!ofs.is_open()) {
             std::cerr << "Error: Could not open file " << fName
@@ -1637,3 +1841,17 @@ double AEH_ALPHA                                = 1.0;
 double AEH_BETA                                 = 0.1;
 
 }  // namespace AEH
+
+namespace CCE {
+
+bool CCE_ENABLED                 = false;
+unsigned int CCE_OUTPUT_FREQ     = 1;
+std::string CCE_OUTPUT_FILE      = "cce_worldtube.h5";
+unsigned int CCE_LMAX            = 20;
+unsigned int CCE_FILTER_LMAX     = 18;
+// Real default is computed from GW::BSSN_GW_RADAII once that array has
+// itself been parsed -- see the CCE_PARAMS block below. This compiled-in
+// value is only a placeholder in case that computation is somehow skipped.
+double CCE_EXTRACTION_RADIUS     = 100.0;
+
+}  // namespace CCE
