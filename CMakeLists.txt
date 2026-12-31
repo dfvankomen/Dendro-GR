@@ -180,5 +180,6 @@ endif()
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/DendroGROptions.cmake)
 
+enable_testing()
 add_subdirectory(BSSN_GR)
 add_subdirectory(Fluid)
