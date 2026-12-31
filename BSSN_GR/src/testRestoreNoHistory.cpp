@@ -1,7 +1,8 @@
 /** @brief A restored run tracks the punctures as if it had never stopped, also
  * from a checkpoint without BH history or with an older history format.
- * Oracles: in a uniform shift beta the punctures move by -beta * dt, and a run
- * that never stopped. Catches lost motion and wrong or repeated history. */
+ * Oracles: each puncture moves by -beta * dt in a shift that is constant along
+ * its path, and a run that never stopped. Catches lost motion, mixed-up holes
+ * and lost, wrong or repeated history. */
 #include <mpi.h>
 
 #include <algorithm>
@@ -16,6 +17,7 @@
 #include <vector>
 
 #include "bssnChkptSchema.h"
+#include "grDef.h"
 #include "grUtils.h"
 #include "meshUtils.h"
 #include "octUtils.h"
@@ -41,6 +43,18 @@ const Point START[2]     = {Point(3.0, 1.0, 2.0), Point(-4.0, 1.0, 2.0)};
 
 int rank                 = 0;
 int failures             = 0;
+unsigned int slot        = 0;  // of the newest checkpoint
+
+// gives each puncture its own velocity; constant along -BETA, and linear, so
+// interpolation is exact
+double shiftScale(double x, double y) { return 1 + (x + 2 * y) / 20; }
+
+// where puncture `bh` is `elapsed` after it was at START
+Point moved(int bh, double elapsed) {
+    const double s = shiftScale(START[bh].x(), START[bh].y()) * elapsed;
+    return Point(START[bh].x() - BETA[0] * s, START[bh].y() - BETA[1] * s,
+                 START[bh].z() - BETA[2] * s);
+}
 
 ot::Mesh* newMesh() {
     std::vector<ot::TreeNode> octree;
@@ -73,13 +87,19 @@ void withCtx(const std::function<void(Ctx&)>& f) {
     delete mesh;
 }
 
-// a run arriving at `step` with a uniform shift
+// a run arriving at `step` with the shift beta * shiftScale
 void setState(Ctx& ctx, unsigned int step, double t, const double* beta) {
     DendroScalar* evar[bssn::BSSN_NUM_VARS];
     hostVars(ctx).to_2d(evar);
-    const size_t dof = ctx.get_mesh()->getDegOfFreedom();
-    for (int d = 0; d < 3; d++)
-        std::fill_n(evar[bssn::VAR::U_BETA0 + d], dof, beta[d]);
+    for (int d = 0; d < 3; d++) {
+        const std::function<double(double, double, double)> shift =
+            [&](double x, double y, double) {
+                return beta[d] * shiftScale(GRIDX_TO_X(x), GRIDY_TO_Y(y));
+            };
+        std::vector<double> values;
+        ctx.get_mesh()->createVector(values, shift);
+        std::copy(values.begin(), values.end(), evar[bssn::VAR::U_BETA0 + d]);
+    }
 
     ts::TSInfo ts = ctx.get_ts_info();
     ts._m_uiStep  = step;
@@ -97,23 +117,14 @@ void trackLater(Ctx& ctx) {
 }
 
 Point neverStopped[2];
-
-void writeCheckpointAndGoOn(Ctx& ctx) {
-    setState(ctx, 0, 0.0, BETA);
-    ctx.evolve_bh_loc();
-    setState(ctx, 4, T, BETA);
-    ctx.evolve_bh_loc();
-    ctx.write_checkpt();
-    trackLater(ctx);
-    neverStopped[0] = ctx.get_bh0_loc();
-    neverStopped[1] = ctx.get_bh1_loc();
-}
+std::vector<double> writtenTimes;
+std::vector<std::vector<Point>> writtenTrack;
 
 void editCheckpoint(const std::function<void(json&)>& edit) {
     MPI_Barrier(MPI_COMM_WORLD);
     if (!rank) {
         char name[256];
-        chkpt_fname_step(name, sizeof(name), PREFIX, 0);
+        chkpt_fname_step(name, sizeof(name), PREFIX, slot);
         json cp;
         std::ifstream(name) >> cp;
         edit(cp);
@@ -122,8 +133,17 @@ void editCheckpoint(const std::function<void(json&)>& edit) {
     MPI_Barrier(MPI_COMM_WORLD);
 }
 
+void putAtStart(json& cp) {
+    const char axis[3] = {'X', 'Y', 'Z'};
+    for (int bh = 0; bh < 2; bh++) {
+        const double x[3] = {START[bh].x(), START[bh].y(), START[bh].z()};
+        for (int d = 0; d < 3; d++)
+            cp["DENDRO_BH" + std::to_string(bh + 1) + "_" + axis[d]] = x[d];
+    }
+}
+
 void checkAt(const Ctx& ctx, const Point (&want)[2], const char* what) {
-    // absolute; interpolating a constant only leaves roundoff
+    // absolute; interpolating a linear function only leaves roundoff
     const double err = std::max((Point(ctx.get_bh0_loc()) - want[0]).abs(),
                                 (Point(ctx.get_bh1_loc()) - want[1]).abs());
     int bad          = err < 1e-12 ? 0 : 1;
@@ -136,11 +156,7 @@ void checkAt(const Ctx& ctx, const Point (&want)[2], const char* what) {
 
 // the punctures must have moved for `elapsed` since the checkpoint
 void checkMoved(const Ctx& ctx, double elapsed, const char* what) {
-    Point want[2];
-    for (int bh = 0; bh < 2; bh++)
-        want[bh] = Point(START[bh].x() - BETA[0] * elapsed,
-                         START[bh].y() - BETA[1] * elapsed,
-                         START[bh].z() - BETA[2] * elapsed);
+    const Point want[2] = {moved(0, elapsed), moved(1, elapsed)};
     checkAt(ctx, want, what);
 }
 
@@ -151,12 +167,9 @@ void checkHistory(const Ctx& ctx, double t0, const char* what) {
     bool ok           = !times.empty();
     for (size_t n = 0; n < times.size(); n++) {
         if (n > 0) ok = ok && times[n] > times[n - 1];
-        for (int bh = 0; bh < 2; bh++) {
-            const Point want(START[bh].x() - BETA[0] * (times[n] - t0),
-                             START[bh].y() - BETA[1] * (times[n] - t0),
-                             START[bh].z() - BETA[2] * (times[n] - t0));
-            ok = ok && (Point(track[bh][n]) - want).abs() < 1e-12;
-        }
+        for (int bh = 0; bh < 2; bh++)
+            ok = ok &&
+                 (Point(track[bh][n]) - moved(bh, times[n] - t0)).abs() < 1e-12;
     }
     int bad = !ok;
     MPI_Allreduce(MPI_IN_PLACE, &bad, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
@@ -172,11 +185,45 @@ bool restore(Ctx& ctx, const char* what) {
     return false;
 }
 
+void writeCheckpointAndGoOn(Ctx& ctx) {
+    if (!restore(ctx, "start")) return;
+    setState(ctx, 4, T, BETA);
+    ctx.evolve_bh_loc();
+    ctx.write_checkpt();
+    writtenTimes = ctx.get_bh_history().times();
+    writtenTrack = ctx.get_bh_history().body_locations();
+    trackLater(ctx);
+    neverStopped[0] = ctx.get_bh0_loc();
+    neverStopped[1] = ctx.get_bh1_loc();
+}
+
 void checkNeverStopped(const char* what) {
     withCtx([&](Ctx& ctx) {
         if (!restore(ctx, what)) return;
         trackLater(ctx);
         checkAt(ctx, neverStopped, what);
+    });
+}
+
+// the restored times and positions are the written ones, bit for bit
+void checkHistoryAsWritten(const char* what) {
+    withCtx([&](Ctx& ctx) {
+        if (!restore(ctx, what)) return;
+        const auto& times = ctx.get_bh_history().times();
+        const auto& track = ctx.get_bh_history().body_locations();
+        bool ok           = writtenTimes.size() == 2 && times == writtenTimes;
+        for (size_t bh = 0; ok && bh < 2; bh++)
+            for (size_t n = 0; n < times.size(); n++)
+                ok = ok &&
+                     (Point(track[bh][n]) - writtenTrack[bh][n]).abs() == 0;
+        int bad = !ok;
+        MPI_Allreduce(MPI_IN_PLACE, &bad, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+        if (!bad) return;
+        if (!rank)
+            std::cout << "FAIL " << what << ": " << times.size() << " of "
+                      << writtenTimes.size() << " entries, or not the same"
+                      << std::endl;
+        failures++;
     });
 }
 
@@ -218,8 +265,16 @@ int main(int argc, char** argv) {
     m_uiMaxDepth                 = bssn::BSSN_MAXDEPTH;
     _InitializeHcurve(bssn::BSSN_DIM);
 
+    // only a restore can place the punctures
+    withCtx([](Ctx& ctx) {
+        setState(ctx, 0, 0.0, BETA);
+        ctx.write_checkpt();
+    });
+    editCheckpoint(putAtStart);
     withCtx(writeCheckpointAndGoOn);
+    slot = 1;  // a restored run spares the slot it started from
     checkNeverStopped("as written");
+    checkHistoryAsWritten("history as written");
 
     editCheckpoint([](json& cp) { cp.erase(HISTORY_KEY); });
     checkNeverStopped("no history");
@@ -230,12 +285,7 @@ int main(int argc, char** argv) {
     dendro_bh::BHHistory tracked{dendro_bh::BHHistoryConfig{}};
     tracked.append(START[0], START[1], T - DT);
     editCheckpoint([&](json& cp) {
-        const char axis[3] = {'X', 'Y', 'Z'};
-        for (int bh = 0; bh < 2; bh++) {
-            const double x[3] = {START[bh].x(), START[bh].y(), START[bh].z()};
-            for (int d = 0; d < 3; d++)
-                cp["DENDRO_BH" + std::to_string(bh + 1) + "_" + axis[d]] = x[d];
-        }
+        putAtStart(cp);
         cp[HISTORY_KEY] = tracked.encode();
     });
     checkRestore(DT, "history present");
