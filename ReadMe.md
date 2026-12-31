@@ -39,6 +39,24 @@ $ make bssnSolverCtx bssnSolverCUDA tpid -j4
 * Note that that, `-DWITH CUDA=ON` build code for both CPU and GPU, while `-DWITH CUDA=OFF` compilation only happens for the CPU code.
 * The above will build three targets in <build dir>/BSSN GR/ folder these corresponds to CPU BSSN Solver, GPU BSSN Solver and two punctures initial condition solver for the binary black hole problem.
 
+### Building a copied source
+
+`bssnSolver` and `bssnSolverCUDA` print the commits of Dendro-GR and dendrolib at startup. A source copied without its repository (a tarball, `rsync`) cannot name its commit, so a staging script must do two things:
+
+1. Pass both commits, taken where the repositories are. The build compares them with the files and prints `-dirty` if they differ.
+2. Start from an empty build folder. `tar` and `rsync -a` keep old file times, so `make` can keep old objects in a used one. The build stops when it finds such a file, except one saved while the previous build was running.
+
+```
+git -C Dendro-GR archive --prefix=gr/ <commit> | tar -x -C $STAGE
+git -C dendrolib archive --prefix=lib/ <lib commit> | tar -x -C $STAGE
+GR_COMMIT=$(git -C Dendro-GR show -s --format=%h:%T <commit>)
+LIB_COMMIT=$(git -C dendrolib show -s --format=%h:%T <lib commit>)
+
+[ ! -e $STAGE/build ] || { echo "$STAGE/build is not empty"; exit 1; }
+cmake -S $STAGE/gr -B $STAGE/build -DDENDRO_dendrolib_DIR=$STAGE/lib \
+    -DDENDRO_GR_SOURCE_COMMIT=$GR_COMMIT -DDENDRO_dendrolib_SOURCE_COMMIT=$LIB_COMMIT
+```
+
 ## Singularity container
 
 The singularity container definition file is provided in the repository under the folder `container`. The following command can be used to build the Dendro-GR container which installs all the required dependencies and compile the Dendro-GR code.

@@ -134,11 +134,6 @@ endif()
 
 set(CHECK_GIT_INCLUDE_PATH ${CMAKE_SOURCE_DIR}/cmake-modules)
 include(${CHECK_GIT_INCLUDE_PATH}/CheckGit.cmake)
-message(
-  STATUS
-    "Setting up adding Git Information directly to compile options, header file should be in ${CHECK_GIT_INCLUDE_PATH}"
-)
-checkgitsetup()
 
 include(FetchContent)
 # we require toml11
@@ -178,6 +173,12 @@ else()
 
 endif()
 
+message(
+  STATUS
+    "Setting up adding Git Information directly to compile options, header file should be in ${CHECK_GIT_INCLUDE_PATH}"
+)
+checkgitsetup(${DENDRO_dendrolib_DIR})
+
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/DendroGROptions.cmake)
 
 add_subdirectory(BSSN_GR)
@@ -186,3 +187,8 @@ add_subdirectory(Fluid)
 enable_testing()
 add_test(NAME git_stamp COMMAND ${CHECK_GIT_INCLUDE_PATH}/test_git_stamp.sh ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR})
 set_tests_properties(git_stamp PROPERTIES SKIP_RETURN_CODE 77)
+if (TARGET bssnSolverCUDA)
+  add_test(NAME solver_stamp COMMAND ${CHECK_GIT_INCLUDE_PATH}/test_solver_stamp.sh
+      $<TARGET_FILE:bssnSolver> $<TARGET_FILE:bssnSolverCUDA>)
+  set_tests_properties(solver_stamp PROPERTIES SKIP_RETURN_CODE 77)
+endif ()
