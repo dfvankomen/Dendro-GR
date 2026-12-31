@@ -959,15 +959,14 @@ int BSSNCtx::extract_constraints() {
     m_evar.to_2d(evolVar);
     m_cvar.to_2d(consVar);
 
-    // pre-enforcement min since the last write; NaN if nothing was enforced
-    double minDetGt = std::numeric_limits<double>::quiet_NaN();
-    if (m_uiMesh->isActive()) {
-        MPI_Allreduce(&m_dMinDetGt, &minDetGt, 1, MPI_DOUBLE, MPI_MIN,
-                      m_uiMesh->getMPICommunicator());
-        if (minDetGt == std::numeric_limits<double>::max())
-            minDetGt = std::numeric_limits<double>::quiet_NaN();
-        m_dMinDetGt = std::numeric_limits<double>::max();
-    }
+    // pre-enforcement min since the last write; NaN if nothing was enforced.
+    // All ranks: an idle one may hold the minimum, and must not repeat it later
+    double minDetGt = std::numeric_limits<double>::max();
+    MPI_Allreduce(&m_dMinDetGt, &minDetGt, 1, MPI_DOUBLE, MPI_MIN,
+                  m_uiMesh->getMPIGlobalCommunicator());
+    if (minDetGt == std::numeric_limits<double>::max())
+        minDetGt = std::numeric_limits<double>::quiet_NaN();
+    m_dMinDetGt = std::numeric_limits<double>::max();
 
     bssn::extractConstraints(m_uiMesh, (const DendroScalar**)consVar,
                              evolVar[BHLOC::EXTRACTION_VAR_ID],
