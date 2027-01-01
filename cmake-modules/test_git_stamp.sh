@@ -27,7 +27,7 @@ cxx=$(sed -n 's/^CMAKE_CXX_COMPILER:[A-Z]*=//p' "$parent/CMakeCache.txt")
 cache_args=()
 while IFS= read -r entry; do
     cache_args+=("-D$entry")
-done < <(grep -E '^(FETCHCONTENT_SOURCE_DIR_[A-Z0-9_]+|CMAKE_(C|CXX|Fortran)_COMPILER):[A-Z]+=.' "$parent/CMakeCache.txt")
+done < <(grep -E '^(FETCHCONTENT_SOURCE_DIR_[A-Z0-9_]+|USE_LOCAL_XSMM|LOCAL_XSMM_PATH|CMAKE_PREFIX_PATH|GSL_ROOT_DIR|CMAKE_(C|CXX|Fortran)_COMPILER):[A-Z]+=.' "$parent/CMakeCache.txt")
 for dep in "$parent"/_deps/*-src; do
     [ -d "$dep" ] && [ "$dep" != "$library" ] || continue
     name=$(basename "$dep" -src)
